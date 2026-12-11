@@ -1,0 +1,2379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>时空声景漂流瓶 · 4G 地理语音胶囊寻宝盒</title>
+  <link rel="stylesheet" href="vendor/leaflet.min.css" />
+  <style>
+    :root {
+      /* Microsoft Fluent 2 Warm Bright Light Tokens (WCAG AA >= 4.5:1) */
+      --canvas: #FBF8F3;
+      --canvas-well: #F4EFE6;
+      --surface: #FFFFFF;
+      --surface-subtle: #FCFBF9;
+      --surface-hover: #F5F1E9;
+      --acrylic-bg: rgba(253, 250, 245, 0.88);
+
+      --ink-primary: #1F1B18;
+      --ink-secondary: #5A524A;
+      --ink-muted: #70675E;
+      --ink-on-accent: #FFFFFF;
+
+      --stroke-subtle: rgba(45, 35, 24, 0.08);
+      --stroke-default: rgba(45, 35, 24, 0.13);
+      --stroke-bevel: rgba(45, 35, 24, 0.19);
+      --stroke-strong: rgba(45, 35, 24, 0.28);
+
+      --brand: #0067C0;
+      --brand-hover: #005A9E;
+      --brand-pressed: #004578;
+      --brand-tint: #EBF5FF;
+      --brand-border: #B3D7F7;
+
+      --radar: #0E7A5F;
+      --radar-hover: #0A624C;
+      --radar-tint: #E9F7F2;
+      --radar-border: #A8DFCD;
+
+      --amber: #B45309;
+      --amber-hover: #92400E;
+      --amber-tint: #FEF5E7;
+      --amber-border: #F2CB8F;
+
+      --danger: #C42B1C;
+      --danger-hover: #A42215;
+      --danger-tint: #FDECEB;
+      --danger-border: #F2B6B0;
+
+      --shadow-rest: 0 1px 2px rgba(38, 29, 18, 0.05), 0 0 1px rgba(38, 29, 18, 0.06);
+      --shadow-elevated: 0 6px 18px rgba(38, 29, 18, 0.08), 0 1px 3px rgba(38, 29, 18, 0.05);
+
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 8px;
+      --radius-xl: 12px;
+
+      --header-h: 64px;
+      --font-sans: "Segoe UI Variable Text", "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", -apple-system, sans-serif;
+      --font-mono: "Cascadia Code", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-padding-top: calc(var(--header-h) + 16px); }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--canvas);
+      background-image:
+        radial-gradient(980px 440px at 8% -4%, rgba(255, 224, 178, 0.30), transparent 64%),
+        radial-gradient(840px 380px at 94% 0%, rgba(190, 224, 255, 0.24), transparent 60%);
+      background-attachment: fixed;
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--brand); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button, input, select, textarea { font-family: inherit; font-size: inherit; }
+
+    :focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+      border-radius: var(--radius-sm);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); }
+
+    /* Sticky Fluent Mica Acrylic Top Command Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 700;
+      min-height: var(--header-h);
+      background: var(--acrylic-bg);
+      backdrop-filter: saturate(170%) blur(20px);
+      -webkit-backdrop-filter: saturate(170%) blur(20px);
+      border-bottom: 1px solid var(--stroke-default);
+    }
+    .topbar-inner {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(150deg, #0078D4 0%, #0E7A5F 100%);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 6px rgba(0, 103, 192, 0.24);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 16.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink-primary);
+      line-height: 1.25;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Fluent Controls */
+    .f-select {
+      height: 34px;
+      padding: 0 30px 0 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--stroke-default);
+      border-bottom-color: var(--stroke-bevel);
+      background: var(--surface);
+      color: var(--ink-primary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .f-select:hover { background: var(--surface-hover); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 13px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--stroke-default);
+      border-bottom-color: var(--stroke-bevel);
+      background: var(--surface);
+      color: var(--ink-primary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-hover); }
+    .btn:active:not(:disabled) { transform: translateY(0.5px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm { height: 30px; padding: 0 10px; font-size: 12.5px; }
+
+    .btn-primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      border-bottom-color: var(--brand-pressed);
+      color: var(--ink-on-accent);
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); }
+
+    .btn-radar {
+      background: var(--radar);
+      border-color: var(--radar);
+      border-bottom-color: var(--radar-hover);
+      color: var(--ink-on-accent);
+    }
+    .btn-radar:hover:not(:disabled) { background: var(--radar-hover); }
+
+    .btn-amber {
+      background: var(--amber);
+      border-color: var(--amber);
+      border-bottom-color: var(--amber-hover);
+      color: var(--ink-on-accent);
+    }
+    .btn-amber:hover:not(:disabled) { background: var(--amber-hover); }
+
+    .btn-danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      border-bottom-color: var(--danger-hover);
+      color: var(--ink-on-accent);
+    }
+    .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+
+    .btn-subtle {
+      background: transparent;
+      border-color: transparent;
+    }
+    .btn-subtle:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--stroke-subtle); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--stroke-default);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ink-muted);
+      flex-shrink: 0;
+    }
+    .pill-radar { background: var(--radar-tint); border-color: var(--radar-border); color: var(--radar); }
+    .pill-radar .pill-dot { background: var(--radar); }
+    .pill-brand { background: var(--brand-tint); border-color: var(--brand-border); color: var(--brand); }
+    .pill-brand .pill-dot { background: var(--brand); }
+    .pill-amber { background: var(--amber-tint); border-color: var(--amber-border); color: var(--amber); }
+    .pill-amber .pill-dot { background: var(--amber); }
+    .pill-danger { background: var(--danger-tint); border-color: var(--danger-border); color: var(--danger); }
+    .pill-danger .pill-dot { background: var(--danger); }
+
+    /* Page Shell */
+    .shell {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 18px 24px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Compact KPI Ribbon */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--stroke-default);
+      border-bottom-color: var(--stroke-bevel);
+      border-radius: var(--radius-lg);
+      padding: 12px 14px;
+      box-shadow: var(--shadow-rest);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .kpi-value {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+      line-height: 1.25;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Primary Dual-View Spatial Stage */
+    .stage-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(350px, 1fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--stroke-default);
+      border-bottom-color: var(--stroke-bevel);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-rest);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--stroke-subtle);
+      background: var(--surface-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    /* Map Surface */
+    .map-toolbar {
+      padding: 9px 14px;
+      background: var(--canvas-well);
+      border-bottom: 1px solid var(--stroke-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .seg-group {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--stroke-default);
+      border-radius: var(--radius-md);
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+    .seg-btn.active {
+      background: var(--brand);
+      color: #FFFFFF;
+    }
+    .seg-btn:not(.active):hover { background: var(--surface-hover); color: var(--ink-primary); }
+
+    #map {
+      width: 100%;
+      height: 460px;
+      background: #EFECE6;
+      z-index: 1;
+    }
+    .map-summary-bar {
+      padding: 10px 14px;
+      border-top: 1px solid var(--stroke-subtle);
+      background: var(--surface-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+    }
+    .demo-strip {
+      padding: 10px 14px;
+      border-top: 1px solid var(--stroke-subtle);
+      background: var(--canvas-well);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .demo-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Hardware ST7735 Radar Mirror + Unseal Player */
+    .radar-well {
+      background: var(--canvas-well);
+      border: 1px solid var(--stroke-default);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .radar-frame {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .st7735-bezel {
+      background: #23201D;
+      padding: 8px;
+      border-radius: 10px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(25, 20, 14, 0.16);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+    .st7735-canvas {
+      display: block;
+      width: 320px;
+      height: 256px;
+      border-radius: 4px;
+      background: #0C141C;
+    }
+    .bezel-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #CFC7BC;
+      padding: 0 2px;
+    }
+    .led-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hw-led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #46403A;
+      transition: background-color 180ms ease, box-shadow 180ms ease;
+    }
+    .hw-led.on-green { background: #22C55E; box-shadow: 0 0 6px #22C55E; }
+    .hw-led.on-blue { background: #38BDF8; box-shadow: 0 0 6px #38BDF8; }
+    .hw-led.on-red { background: #F87171; box-shadow: 0 0 6px #F87171; }
+
+    /* Active Unseal Audio Card */
+    .unseal-card {
+      background: var(--surface);
+      border: 1px solid var(--stroke-default);
+      border-radius: var(--radius-lg);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .unseal-card.locked {
+      border-color: var(--radar-border);
+      background: linear-gradient(180deg, #F4FCF9 0%, #FFFFFF 100%);
+    }
+    .unseal-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .unseal-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+    .env-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: var(--canvas-well);
+      border: 1px solid var(--stroke-subtle);
+      color: var(--ink-secondary);
+      font-size: 12px;
+    }
+    .wave-box {
+      height: 44px;
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      padding: 6px 8px;
+      border-radius: var(--radius-md);
+      background: var(--canvas-well);
+      border: 1px solid var(--stroke-subtle);
+      cursor: pointer;
+    }
+    .wave-bar {
+      flex: 1;
+      border-radius: 2px;
+      background: rgba(0, 103, 192, 0.34);
+      min-height: 4px;
+      transition: background-color 120ms ease;
+    }
+    .wave-bar.played { background: var(--brand); }
+    .wave-bar.amber { background: rgba(180, 83, 9, 0.38); }
+    .wave-bar.amber.played { background: var(--amber); }
+
+    .audio-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .audio-time {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      margin-left: auto;
+    }
+
+    /* Microsoft Fluent Pivot Navigation */
+    .pivot-panel {
+      background: var(--surface);
+      border: 1px solid var(--stroke-default);
+      border-bottom-color: var(--stroke-bevel);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-rest);
+      overflow: hidden;
+    }
+    .pivot-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--stroke-subtle);
+      background: var(--surface-subtle);
+      overflow-x: auto;
+    }
+    .pivot-tab {
+      position: relative;
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-size: 14px;
+      font-weight: 500;
+      padding: 13px 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      transition: color 150ms ease;
+    }
+    .pivot-tab:hover { color: var(--ink-primary); }
+    .pivot-tab[aria-selected="true"] {
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+    .pivot-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 0;
+      height: 3px;
+      border-radius: 3px 3px 0 0;
+      background: var(--brand);
+    }
+    .pivot-content {
+      padding: 18px 20px 22px;
+    }
+    .pivot-pane { display: none; }
+    .pivot-pane.active { display: block; }
+
+    /* Capsule Archive Grid */
+    .filter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .filter-btn {
+      border: 1px solid var(--stroke-default);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+    .filter-btn.active {
+      background: var(--brand-tint);
+      border-color: var(--brand-border);
+      color: var(--brand);
+      font-weight: 600;
+    }
+    .capsule-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .cap-card {
+      background: var(--surface-subtle);
+      border: 1px solid var(--stroke-default);
+      border-bottom-color: var(--stroke-bevel);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .cap-card:hover { background: var(--surface); border-color: var(--brand-border); }
+    .cap-card.in-fence { border-color: var(--radar-border); background: #F5FCF9; }
+    .cap-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .cap-title { font-size: 15px; font-weight: 600; color: var(--ink-primary); }
+    .cap-sub { font-size: 12px; color: var(--ink-secondary); margin-top: 2px; }
+    .cap-note { font-size: 13px; color: var(--ink-secondary); margin: 0; }
+    .cap-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 6px;
+      border-top: 1px solid var(--stroke-subtle);
+    }
+
+    /* Burial Studio Two-Column Layout */
+    .studio-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .studio-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--stroke-default);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .studio-box h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+    .studio-desc {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field.full { grid-column: 1 / -1; }
+    .field label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+    .f-input, .f-textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--stroke-default);
+      border-bottom-color: var(--stroke-bevel);
+      background: var(--surface);
+      color: var(--ink-primary);
+      font-size: 13px;
+    }
+    .f-textarea { min-height: 62px; resize: vertical; }
+
+    .mic-meter-wrap {
+      background: var(--canvas-well);
+      border: 1px solid var(--stroke-default);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #micCanvas {
+      width: 100%;
+      height: 54px;
+      display: block;
+      border-radius: 4px;
+      background: #FFFFFF;
+      border: 1px solid var(--stroke-subtle);
+    }
+
+    /* Hardware Diagnostics & Logs */
+    .diag-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 18px;
+    }
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .kv-item {
+      background: var(--surface);
+      border: 1px solid var(--stroke-subtle);
+      border-radius: var(--radius-md);
+      padding: 9px 11px;
+    }
+    .kv-k { font-size: 11.5px; color: var(--ink-muted); }
+    .kv-v { font-size: 13.5px; font-weight: 600; color: var(--ink-primary); margin-top: 2px; }
+
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .log-row {
+      background: var(--surface);
+      border: 1px solid var(--stroke-subtle);
+      border-radius: var(--radius-md);
+      padding: 9px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+
+    /* Fluent Toast */
+    .toast-host {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 950;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+    .toast {
+      background: var(--surface);
+      color: var(--ink-primary);
+      border: 1px solid var(--stroke-default);
+      border-left: 4px solid var(--brand);
+      border-radius: var(--radius-lg);
+      padding: 11px 14px;
+      box-shadow: var(--shadow-elevated);
+      font-size: 13px;
+    }
+    .toast.ok { border-left-color: var(--radar); }
+    .toast.warn { border-left-color: var(--amber); }
+    .toast.err { border-left-color: var(--danger); }
+
+    /* Custom Leaflet Markers */
+    .sb-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 2.5px solid var(--amber);
+      color: var(--amber);
+      box-shadow: 0 2px 8px rgba(31, 27, 24, 0.22);
+    }
+    .sb-pin.scene-campus { border-color: var(--brand); color: var(--brand); }
+    .sb-pin.scene-cycling { border-color: var(--radar); color: var(--radar); }
+    .sb-pin.scene-hw { border-color: #C42B1C; color: #C42B1C; }
+    .sb-pin.in-fence { background: var(--radar); border-color: #FFFFFF; color: #FFFFFF; }
+
+    .explorer-pin {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--brand);
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 0 0 5px rgba(0, 103, 192, 0.24), 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    @media (max-width: 1140px) {
+      .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .stage-grid { grid-template-columns: 1fr; }
+      .studio-grid, .diag-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .shell { padding: 14px; }
+      .topbar-inner { padding: 10px 14px; }
+      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .capsule-grid { grid-template-columns: 1fr; }
+      #map { height: 360px; }
+      .st7735-canvas { width: 280px; height: 224px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+            <circle cx="19" cy="5" r="2.2" fill="currentColor" stroke="none"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">时空声景漂流瓶 · 4G 地理语音胶囊寻宝盒</div>
+          <div class="brand-sub">UniKnect Gen1 Pro (STM32 + EC200U) · MIC1 实景录音封存 · 50 米围栏彩屏雷达自动拆封</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="mqttBadge" class="pill pill-brand"><span class="pill-dot"></span><span>4G 云链路连接中</span></span>
+        <label for="deviceSelect" style="font-size:12.5px;color:var(--ink-secondary);">当前寻宝盒</label>
+        <select id="deviceSelect" class="f-select" aria-label="选择当前监控的寻宝盒设备"></select>
+        <button id="btnJumpBury" class="btn btn-primary" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+          录音封存漂流瓶
+        </button>
+        <button id="btnRefresh" class="btn" type="button" title="刷新云端数据">刷新</button>
+        <a class="btn" href="api/export/capsules.csv" download="sound_bottle_capsules.csv">导出 CSV</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- 5-KPI Telemetry Strip -->
+    <section class="kpi-strip" aria-label="核心运行指标">
+      <div class="kpi-card">
+        <div class="kpi-label"><span>地图语音胶囊</span><span id="kpiPlays" class="tabular">累计拆封 0 次</span></div>
+        <div id="kpiCapsules" class="kpi-value tabular">0 枚</div>
+        <div id="kpiAudioSize" class="kpi-sub tabular">8kHz PCM 原声仓 · 0 KB</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>50 米围栏状态</span><span id="kpiStateBadge" class="pill pill-brand"><span class="pill-dot"></span><span>探索中</span></span></div>
+        <div id="kpiNearestDist" class="kpi-value tabular">-- m</div>
+        <div id="kpiNearestName" class="kpi-sub">等待定位与附近胶囊同步</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>当前环境温湿度</span><span>AHT20-F</span></div>
+        <div id="kpiTempHumi" class="kpi-value tabular">-- °C / --%</div>
+        <div id="kpiEnvNote" class="kpi-sub">封存时自动刻入胶囊时空铭牌</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>此刻环境光影</span><span>GL5528</span></div>
+        <div id="kpiLightLabel" class="kpi-value">--</div>
+        <div id="kpiLightDetail" class="kpi-sub tabular">-- V · 约 -- lx</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>4G 信号与板载存储</span><span id="kpiMediaTag" class="mono">UFS</span></div>
+        <div id="kpiSignal" class="kpi-value tabular">-- dBm</div>
+        <div id="kpiMemStorage" class="kpi-sub tabular">RAM -- KB · 存储 -- KB</div>
+      </div>
+    </section>
+
+    <!-- Main Dual-View Spatial Stage -->
+    <section class="stage-grid" aria-label="地图与1.8寸彩屏雷达联动视图">
+      <!-- Left: Interactive Treasure Map -->
+      <article class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+            实景语音胶囊分布与 50 米地理围栏地图
+          </div>
+          <div class="seg-group" role="group" aria-label="地图点击交互模式">
+            <button id="modeWalkBtn" class="seg-btn active" type="button">点击漫步寻宝</button>
+            <button id="modePickBtn" class="seg-btn" type="button">点选埋瓶坐标</button>
+          </div>
+        </div>
+
+        <div class="map-toolbar">
+          <span id="mapModeHint" style="font-size:12.5px;color:var(--ink-secondary);">
+            点击地图任意坐标，模拟寻宝盒走近 50 米围栏触发彩屏雷达亮起与 4G 原声拆封。
+          </span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button id="btnCenterDev" class="btn btn-sm" type="button">定位当前寻宝盒</button>
+            <button id="btnTileToggle" class="btn btn-sm" type="button">底图：高德浅色</button>
+          </div>
+        </div>
+
+        <div id="map" role="region" aria-label="时空声景胶囊地理分布与50米围栏交互地图"></div>
+
+        <div class="map-summary-bar">
+          <span id="mapTextSummary">地图载入中，正在获取 500 米范围内语音胶囊与围栏半径。</span>
+          <span class="mono tabular" id="devCoordText">WGS-84: --, --</span>
+        </div>
+
+        <div class="demo-strip" aria-label="实景寻宝互动演练台">
+          <div class="demo-btns">
+            <span style="font-size:12.5px;font-weight:600;color:var(--ink-primary);margin-right:4px;">实景演练：</span>
+            <button class="btn btn-sm btn-radar" data-scenario="campus_walk" type="button">校园林荫寻宝</button>
+            <button class="btn btn-sm" data-scenario="cycling_trail" type="button">滨江夜骑接力</button>
+            <button class="btn btn-sm btn-amber" data-scenario="bury_bottle" type="button">现场封存漂流瓶</button>
+            <button class="btn btn-sm" data-scenario="offline_cache" type="button">桥洞断网补传</button>
+            <button class="btn btn-sm btn-subtle" data-scenario="reset" type="button">重置起点</button>
+          </div>
+          <span id="demoStepNote" style="font-size:12.5px;color:var(--ink-secondary);">演练导演台就绪</span>
+        </div>
+      </article>
+
+      <!-- Right: Live 1.8" ST7735 Radar Mirror + Audio Unseal Console -->
+      <aside class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--radar)" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="12" x2="18.3" y2="5.7"/></svg>
+            1.8" 彩屏雷达镜像与时空拆封台
+          </div>
+          <button id="btnPingDev" class="btn btn-sm" type="button">巡检回传</button>
+        </div>
+
+        <div class="panel-body">
+          <div class="radar-well">
+            <div class="radar-frame">
+              <div class="st7735-bezel">
+                <canvas id="radarCanvas" class="st7735-canvas" width="320" height="256" aria-label="ST7735 160乘128 彩屏雷达实时镜像"></canvas>
+                <div class="bezel-meta">
+                  <span class="mono">ST7735S 160x128</span>
+                  <div class="led-row" title="板载三色状态灯 PB0/PB7/PB14">
+                    <span>LED</span>
+                    <span id="ledGreen" class="hw-led" title="绿灯：探索在线"></span>
+                    <span id="ledBlue" class="hw-led" title="蓝灯：50m 围栏拆封播放"></span>
+                    <span id="ledRed" class="hw-led" title="红灯：MIC1 录音封存"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="deviceStatusLine" style="font-size:12.5px;color:var(--ink-secondary);line-height:1.45;">
+              等待寻宝盒状态回报...
+            </div>
+          </div>
+
+          <div id="unsealCard" class="unseal-card">
+            <div class="unseal-meta">
+              <div>
+                <div style="font-size:12px;color:var(--ink-muted);" id="unsealBadge">当前选中语音胶囊</div>
+                <div class="unseal-title" id="unsealTitle">请选择或走近一枚语音胶囊</div>
+              </div>
+              <span id="unsealDistPill" class="pill">-- m</span>
+            </div>
+
+            <div class="env-chips" id="unsealEnvChips">
+              <span class="chip">气温 --</span>
+              <span class="chip">湿度 --</span>
+              <span class="chip">光影 --</span>
+            </div>
+
+            <p id="unsealNote" style="margin:0;font-size:13px;color:var(--ink-secondary);">
+              走入 50 米围栏内，设备彩屏雷达内环自动亮起并通过 4G 拉取该坐标封存的 8kHz 原声 WAV 留言。
+            </p>
+
+            <div id="unsealWave" class="wave-box" title="点击波形跳转进度" aria-label="音频波形进度条"></div>
+
+            <div class="audio-controls">
+              <button id="btnPlayUnseal" class="btn btn-primary btn-sm" type="button" disabled>播放原声</button>
+              <button id="btnSendToBoard" class="btn btn-radar btn-sm" type="button" disabled>4G 下发到开发板播报</button>
+              <span id="audioClock" class="audio-time mono tabular">00:00 / 00:00</span>
+            </div>
+            <audio id="globalAudio" preload="none"></audio>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Microsoft Fluent Pivot Tabs -->
+    <section class="pivot-panel" aria-label="声景档案、录音封存与硬件体检功能区">
+      <div class="pivot-bar" role="tablist" aria-label="主功能切换标签页">
+        <button class="pivot-tab" role="tab" id="tabArchive" aria-selected="true" aria-controls="paneArchive" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          声景胶囊档案馆
+        </button>
+        <button class="pivot-tab" role="tab" id="tabStudio" aria-selected="false" aria-controls="paneStudio" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          录音封存新漂流瓶（网页麦 &amp; 真机 MIC1）
+        </button>
+        <button class="pivot-tab" role="tab" id="tabHardware" aria-selected="false" aria-controls="paneHardware" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
+          真机硬件体检、参数下发与拆封流水
+        </button>
+      </div>
+
+      <div class="pivot-content">
+        <!-- Pane 1: Capsule Archive -->
+        <div id="paneArchive" class="pivot-pane active" role="tabpanel" aria-labelledby="tabArchive">
+          <div class="filter-row">
+            <div class="filter-pills" id="sceneFilters" role="group" aria-label="按场景筛选语音胶囊">
+              <button class="filter-btn active" data-tag="全部" type="button">全部场景</button>
+              <button class="filter-btn" data-tag="文旅打卡" type="button">文旅打卡</button>
+              <button class="filter-btn" data-tag="校园时光" type="button">校园时光</button>
+              <button class="filter-btn" data-tag="骑行路书" type="button">骑行路书</button>
+              <button class="filter-btn" data-tag="城市夜话" type="button">城市夜话</button>
+              <button class="filter-btn" data-tag="真机封存" type="button">真机封存</button>
+            </div>
+            <span id="archiveCountText" style="font-size:12.5px;color:var(--ink-secondary);">共 0 枚胶囊</span>
+          </div>
+          <div id="capsuleGrid" class="capsule-grid"></div>
+        </div>
+
+        <!-- Pane 2: Bury New Bottle Studio -->
+        <div id="paneStudio" class="pivot-pane" role="tabpanel" aria-labelledby="tabStudio">
+          <div class="studio-grid">
+            <!-- Web Browser Real Microphone Burial -->
+            <div class="studio-box">
+              <h3>网页麦克风录音封存（自动转 8kHz 单声道 WAV 供开发板直放）</h3>
+              <p class="studio-desc">使用浏览器麦克风录制一段真实人声，或一键生成声景乐段，结合当前地图坐标封存。实机走进 50 米围栏即可 4G 下载并播放你的原声。</p>
+
+              <div class="mic-meter-wrap">
+                <canvas id="micCanvas" width="480" height="54" aria-label="麦克风实时录音波形"></canvas>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <button id="btnWebRecStart" class="btn btn-danger btn-sm" type="button">开始麦克风录音</button>
+                  <button id="btnWebRecStop" class="btn btn-sm" type="button" disabled>停止录音</button>
+                  <button id="btnWebRecPreview" class="btn btn-sm" type="button" disabled>试听录音</button>
+                  <span id="webRecStatus" class="mono tabular" style="font-size:12px;color:var(--ink-secondary);margin-left:auto;">未录制（未录音时可封存内置声景）</span>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="fTitle">胶囊标题</label>
+                  <input id="fTitle" class="f-input" type="text" placeholder="例如：午后咖啡馆门前的雨声" maxlength="50" />
+                </div>
+                <div class="field">
+                  <label for="fAuthor">封存署名</label>
+                  <input id="fAuthor" class="f-input" type="text" value="拾声旅人" maxlength="24" />
+                </div>
+                <div class="field">
+                  <label for="fScene">场景标签</label>
+                  <select id="fScene" class="f-select" style="width:100%;">
+                    <option value="文旅打卡">文旅打卡</option>
+                    <option value="校园时光">校园时光</option>
+                    <option value="骑行路书">骑行路书</option>
+                    <option value="城市夜话">城市夜话</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fPlace">地点标注</label>
+                  <input id="fPlace" class="f-input" type="text" value="张江科学城·漫步坐标" maxlength="48" />
+                </div>
+                <div class="field">
+                  <label for="fLat">纬度 (WGS-84)</label>
+                  <input id="fLat" class="f-input mono tabular" type="number" step="0.000001" value="31.204450" />
+                </div>
+                <div class="field">
+                  <label for="fLon">经度 (WGS-84)</label>
+                  <input id="fLon" class="f-input mono tabular" type="number" step="0.000001" value="121.587350" />
+                </div>
+                <div class="field full">
+                  <label for="fNote">语音文字简介（可选）</label>
+                  <textarea id="fNote" class="f-textarea" placeholder="记录此刻的心情或寻宝提示..."></textarea>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button id="btnPickOnMap" class="btn btn-sm" type="button">去地图点选坐标</button>
+                <button id="btnWebSeal" class="btn btn-primary" type="button">封存到地图坐标点</button>
+              </div>
+            </div>
+
+            <!-- Remote Real Hardware MIC1 Recording via 4G MQTT -->
+            <div class="studio-box">
+              <h3>远程唤醒开发板 MIC1 现场录音封存（4G MQTT → HTTPS 分块上传）</h3>
+              <p class="studio-desc">向在线的 UniKnect 真机下发录音封存指令：板载红灯亮起，EC200U 通过 MIC1 录制真实环境人声并采集 AHT20 温湿度与 GL5528 光照，结束后以 2KB 分块经 4G HTTPS 上传上云。</p>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="hwRecTitle">真机胶囊标题</label>
+                  <input id="hwRecTitle" class="f-input" type="text" value="开发板 MIC1 现场声景留言" maxlength="48" />
+                </div>
+                <div class="field">
+                  <label for="hwRecAuthor">署名</label>
+                  <input id="hwRecAuthor" class="f-input" type="text" value="真机持有人" maxlength="24" />
+                </div>
+                <div class="field">
+                  <label for="hwRecDur">录音时长（秒）</label>
+                  <select id="hwRecDur" class="f-select" style="width:100%;">
+                    <option value="3">3 秒（约 48 KB）</option>
+                    <option value="4" selected>4 秒（约 64 KB）</option>
+                    <option value="6">6 秒（约 96 KB）</option>
+                    <option value="8">8 秒（约 128 KB）</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="hwRecScene">场景标签</label>
+                  <select id="hwRecScene" class="f-select" style="width:100%;">
+                    <option value="真机封存" selected>真机封存</option>
+                    <option value="文旅打卡">文旅打卡</option>
+                    <option value="校园时光">校园时光</option>
+                    <option value="骑行路书">骑行路书</option>
+                  </select>
+                </div>
+                <div class="field full">
+                  <label for="hwRecPlace">现场位置备注</label>
+                  <input id="hwRecPlace" class="f-input" type="text" value="UniKnect 真机桌面/户外实测点" maxlength="48" />
+                </div>
+              </div>
+
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px;">
+                <button id="btnHwRecordSeal" class="btn btn-amber" type="button">触发开发板 MIC1 录音并 4G 封存</button>
+                <button id="btnHwClearVirtual" class="btn btn-sm" type="button">切回真实 GNSS 卫星定位</button>
+              </div>
+
+              <div style="padding:11px 12px;border-radius:var(--radius-md);background:var(--canvas-well);border:1px solid var(--stroke-subtle);font-size:12.5px;color:var(--ink-secondary);margin-top:auto;">
+                <strong>实体硬件盲操提示：</strong> 在户外无手机寻宝时，长按板载蓝键 <code class="mono">SW (PC13)</code> 超过 0.6 秒开始录音、松手自动 4G 封存；短按 <code class="mono">SW</code> 立即重听最近一枚语音胶囊；步入 50 米围栏内自动亮屏拉取并播放。
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pane 3: Hardware Diagnostics, Config & Logs -->
+        <div id="paneHardware" class="pivot-pane" role="tabpanel" aria-labelledby="tabHardware">
+          <div class="diag-grid">
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div class="studio-box">
+                <h3>当前设备硬件体检指标</h3>
+                <div id="hwDiagGrid" class="kv-grid"></div>
+              </div>
+
+              <div class="studio-box">
+                <h3>远程围栏与音频参数下发</h3>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="cfgFence">自动拆封围栏半径（米）</label>
+                    <input id="cfgFence" class="f-input tabular" type="number" min="15" max="300" step="5" value="50" />
+                  </div>
+                  <div class="field">
+                    <label for="cfgRadar">雷达扫描量程（米）</label>
+                    <input id="cfgRadar" class="f-input tabular" type="number" min="100" max="2000" step="50" value="500" />
+                  </div>
+                  <div class="field">
+                    <label for="cfgVol">喇叭音量（1~5 级）</label>
+                    <input id="cfgVol" class="f-input tabular" type="number" min="1" max="5" value="4" />
+                  </div>
+                  <div class="field">
+                    <label for="cfgAutoPlay">进 50m 围栏自动播报</label>
+                    <select id="cfgAutoPlay" class="f-select" style="width:100%;">
+                      <option value="true" selected>开启自动 4G 拉取播放</option>
+                      <option value="false">仅亮屏提醒，手动按 SW 播放</option>
+                    </select>
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button id="btnSaveCfg" class="btn btn-primary btn-sm" type="button">下发参数至寻宝盒</button>
+                  <button id="btnSyncNearby" class="btn btn-sm" type="button">强制同步附近胶囊</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div class="studio-box">
+                <h3>50 米围栏拆封与收听记录</h3>
+                <div id="unlockLogList" class="log-list"></div>
+              </div>
+              <div class="studio-box">
+                <h3>设备与云端事件流</h3>
+                <div id="eventLogList" class="log-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+  <script src="vendor/leaflet.min.js"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const apiUrl = (rel) => new URL(rel, window.location.href).toString();
+      const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      const state = {
+        devices: [],
+        capsules: [],
+        unlockLogs: [],
+        events: [],
+        mqtt: {},
+        demo: {},
+        selectedDeviceId: "",
+        selectedCapsuleId: "",
+        sceneFilter: "全部",
+        mapMode: "walk", // 'walk' | 'pick'
+        tileMode: "amap", // 'amap' | 'osm'
+        playingCapsuleId: "",
+        sweepDeg: 0,
+        lastAutoPlayedKey: "",
+        webRecBlob: null,
+        webRecUrl: "",
+        webRecDuration: 0,
+        isRecordingWeb: false,
+      };
+
+      const el = (id) => document.getElementById(id);
+
+      function toast(msg, kind = "info") {
+        const host = el("toastHost");
+        const node = document.createElement("div");
+        node.className = "toast " + kind;
+        node.textContent = msg;
+        host.appendChild(node);
+        setTimeout(() => {
+          node.style.opacity = "0";
+          node.style.transition = "opacity 220ms ease";
+          setTimeout(() => node.remove(), 240);
+        }, 3600);
+      }
+
+      function esc(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function fmtDur(sec) {
+        const s = Math.max(0, Math.round(Number(sec || 0)));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+      }
+
+      function haversineM(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const p1 = lat1 * Math.PI / 180;
+        const p2 = lat2 * Math.PI / 180;
+        const dp = (lat2 - lat1) * Math.PI / 180;
+        const dl = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+        return Math.round(2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a))) * 10) / 10;
+      }
+
+      function wgsToGcj(lat, lon) {
+        const pi = Math.PI;
+        const a = 6378245.0;
+        const ee = 0.00669342162296594323;
+        if (lon < 72.004 || lon > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lat, lon];
+        const tLat = (x, y) => -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x))
+          + (20 * Math.sin(6 * x * pi) + 20 * Math.sin(2 * x * pi)) * 2 / 3
+          + (20 * Math.sin(y * pi) + 40 * Math.sin(y / 3 * pi)) * 2 / 3
+          + (160 * Math.sin(y / 12 * pi) + 320 * Math.sin(y * pi / 30)) * 2 / 3;
+        const tLon = (x, y) => 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x))
+          + (20 * Math.sin(6 * x * pi) + 20 * Math.sin(2 * x * pi)) * 2 / 3
+          + (20 * Math.sin(x * pi) + 40 * Math.sin(x / 3 * pi)) * 2 / 3
+          + (150 * Math.sin(x / 12 * pi) + 300 * Math.sin(x / 30 * pi)) * 2 / 3;
+        let dLat = tLat(lon - 105, lat - 35);
+        let dLon = tLon(lon - 105, lat - 35);
+        const radLat = lat / 180 * pi;
+        let magic = Math.sin(radLat);
+        magic = 1 - ee * magic * magic;
+        const sq = Math.sqrt(magic);
+        dLat = (dLat * 180) / ((a * (1 - ee)) / (magic * sq) * pi);
+        dLon = (dLon * 180) / (a / sq * Math.cos(radLat) * pi);
+        return [lat + dLat, lon + dLon];
+      }
+
+      function gcjToWgsApprox(gLat, gLon) {
+        const [mLat, mLon] = wgsToGcj(gLat, gLon);
+        return [
+          Math.round((gLat * 2 - mLat) * 1e6) / 1e6,
+          Math.round((gLon * 2 - mLon) * 1e6) / 1e6,
+        ];
+      }
+
+      function displayCoord(lat, lon) {
+        return state.tileMode === "amap" ? wgsToGcj(lat, lon) : [lat, lon];
+      }
+
+      function currentDevice() {
+        if (!state.devices.length) return null;
+        return state.devices.find((d) => d.device_id === state.selectedDeviceId) || state.devices[0];
+      }
+
+      function currentCapsule() {
+        if (!state.capsules.length) return null;
+        return state.capsules.find((c) => c.capsule_id === state.selectedCapsuleId) || state.capsules[0];
+      }
+
+      // ===== Leaflet Map Initialization =====
+      const map = L.map("map", { zoomControl: true, attributionControl: true }).setView(wgsToGcj(31.20445, 121.58775), 16);
+      const amapLayer = L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}", {
+        subdomains: "1234",
+        maxZoom: 19,
+        attribution: "高德地图",
+      });
+      const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "OpenStreetMap",
+      });
+      amapLayer.addTo(map);
+
+      const capsuleLayer = L.layerGroup().addTo(map);
+      const explorerLayer = L.layerGroup().addTo(map);
+      let pickMarker = null;
+
+      function scenePinSvg(tag) {
+        if (tag === "校园时光") {
+          return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>';
+        }
+        if (tag === "骑行路书") {
+          return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5V14l-3-3 4-3 2 3h2"/></svg>';
+        }
+        if (tag === "真机封存") {
+          return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>';
+        }
+        return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+      }
+
+      function sceneClass(tag) {
+        if (tag === "校园时光") return "scene-campus";
+        if (tag === "骑行路书") return "scene-cycling";
+        if (tag === "真机封存") return "scene-hw";
+        return "";
+      }
+
+      map.on("click", async (ev) => {
+        const clicked = ev.latlng;
+        const [wLat, wLon] = state.tileMode === "amap"
+          ? gcjToWgsApprox(clicked.lat, clicked.lng)
+          : [Math.round(clicked.lat * 1e6) / 1e6, Math.round(clicked.lng * 1e6) / 1e6];
+
+        if (state.mapMode === "pick") {
+          el("fLat").value = wLat.toFixed(6);
+          el("fLon").value = wLon.toFixed(6);
+          if (pickMarker) map.removeLayer(pickMarker);
+          pickMarker = L.circleMarker(clicked, {
+            radius: 9,
+            color: "#B45309",
+            fillColor: "#F59E0B",
+            fillOpacity: 0.45,
+            weight: 2.5,
+          }).addTo(map).bindTooltip("待封存坐标点", { permanent: true, direction: "top" });
+          toast(`已选中埋瓶坐标：${wLat.toFixed(5)}, ${wLon.toFixed(5)}`, "ok");
+          return;
+        }
+
+        const dev = currentDevice();
+        if (!dev) return;
+        try {
+          const resp = await fetch(apiUrl(`api/devices/${encodeURIComponent(dev.device_id)}/cmd`), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "walk_to", lat: wLat, lon: wLon, label: "地图实景漫步点" }),
+          });
+          const res = await resp.json();
+          if (res.ok) {
+            if (res.unlocked && res.unlocked.capsule_id) {
+              state.selectedCapsuleId = res.unlocked.capsule_id;
+              toast(`已步入 50m 围栏！自动拆封《${res.unlocked.title}》`, "ok");
+              playCapsuleInBrowser(res.unlocked.capsule_id, true);
+            } else {
+              toast(`已移动 ${dev.device_name} 至 (${wLat.toFixed(5)}, ${wLon.toFixed(5)})`, "info");
+            }
+            await refreshState();
+          }
+        } catch (err) {
+          toast("漫步坐标下发失败：" + err.message, "err");
+        }
+      });
+
+      function renderMap() {
+        capsuleLayer.clearLayers();
+        explorerLayer.clearLayers();
+        const dev = currentDevice();
+        const fenceR = Number((dev && dev.fence_radius_m) || 50);
+
+        state.capsules.forEach((cap) => {
+          const pos = displayCoord(cap.lat, cap.lon);
+          const dist = dev && dev.lat != null ? haversineM(dev.lat, dev.lon, cap.lat, cap.lon) : null;
+          const inside = dist !== null && dist <= fenceR;
+          const selected = cap.capsule_id === state.selectedCapsuleId;
+
+          L.circle(pos, {
+            radius: fenceR,
+            color: inside ? "#0E7A5F" : (selected ? "#0067C0" : "#B45309"),
+            weight: inside ? 2.4 : (selected ? 2 : 1.3),
+            dashArray: inside ? null : "6 5",
+            fillColor: inside ? "#10B981" : "#F59E0B",
+            fillOpacity: inside ? 0.22 : 0.08,
+          }).addTo(capsuleLayer);
+
+          const icon = L.divIcon({
+            className: "",
+            html: `<div class="sb-pin ${sceneClass(cap.scene_tag)} ${inside ? "in-fence" : ""}" title="${esc(cap.title)}">${scenePinSvg(cap.scene_tag)}</div>`,
+            iconSize: [32, 32],
+            iconAnchor: [16, 16],
+          });
+          const marker = L.marker(pos, { icon }).addTo(capsuleLayer);
+          marker.bindTooltip(
+            `<strong>${esc(cap.title)}</strong><br/>${esc(cap.scene_tag)} · ${cap.temp_c}°C · ${esc(cap.light_label)}` +
+            (dist !== null ? `<br/>距当前寻宝盒 ${dist} m` : ""),
+            { direction: "top", offset: [0, -14] }
+          );
+          marker.on("click", (e) => {
+            L.DomEvent.stopPropagation(e);
+            state.selectedCapsuleId = cap.capsule_id;
+            renderUnsealCard();
+            renderMap();
+          });
+        });
+
+        if (dev && dev.lat != null && dev.lon != null) {
+          const dpos = displayCoord(dev.lat, dev.lon);
+          L.circle(dpos, {
+            radius: Number(dev.radar_range_m || 500),
+            color: "#0067C0",
+            weight: 1,
+            dashArray: "4 6",
+            fillColor: "#0067C0",
+            fillOpacity: 0.03,
+            interactive: false,
+          }).addTo(explorerLayer);
+
+          const dIcon = L.divIcon({
+            className: "",
+            html: '<div class="explorer-pin"></div>',
+            iconSize: [22, 22],
+            iconAnchor: [11, 11],
+          });
+          L.marker(dpos, { icon: dIcon, zIndexOffset: 500 })
+            .addTo(explorerLayer)
+            .bindTooltip(`${esc(dev.device_name)} (${esc(dev.fsm_state)})`, { direction: "right", offset: [10, 0] });
+          el("devCoordText").textContent = `WGS-84: ${Number(dev.lat).toFixed(5)}, ${Number(dev.lon).toFixed(5)}`;
+        }
+
+        const inFenceCount = state.capsules.filter((c) => dev && dev.lat != null && haversineM(dev.lat, dev.lon, c.lat, c.lon) <= fenceR).length;
+        el("mapTextSummary").textContent = `当前地图共封存 ${state.capsules.length} 枚地理语音胶囊，围栏半径 ${fenceR}m，当前位于围栏内 ${inFenceCount} 枚。`;
+      }
+
+      // ===== 1.8" ST7735S Hardware Radar Mirror Canvas =====
+      function drawRadarCanvas() {
+        const canvas = el("radarCanvas");
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        const W = canvas.width;
+        const H = canvas.height;
+        const dev = currentDevice();
+        const fsm = (dev && dev.fsm_state) || "EXPLORING";
+        const inFence = Boolean(dev && dev.in_fence);
+        const targets = (dev && dev.radar_targets) || [];
+
+        // Mirror onboard tri-color LEDs
+        el("ledGreen").className = "hw-led" + (fsm === "EXPLORING" && dev && dev.net_online ? " on-green" : "");
+        el("ledBlue").className = "hw-led" + ((inFence || fsm === "FETCHING_AUDIO" || fsm === "PLAYING_CAPSULE" || fsm === "SEALING_UPLOAD") ? " on-blue" : "");
+        el("ledRed").className = "hw-led" + ((fsm === "RECORDING" || fsm === "SEALING_UPLOAD") ? " on-red" : "");
+
+        if (fsm === "RECORDING") {
+          ctx.fillStyle = "#300E0E";
+          ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = "#DC352E";
+          ctx.fillRect(0, 0, W, 48);
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = "600 18px 'Cascadia Code', monospace";
+          ctx.fillText("REC VOICE CAPSULE", 24, 30);
+          ctx.fillStyle = "#FCD34D";
+          ctx.font = "700 28px 'Cascadia Code', monospace";
+          ctx.fillText("MIC1 8kHz WAV", 24, 108);
+          ctx.fillStyle = "#F5D0C5";
+          ctx.font = "15px 'Cascadia Code', monospace";
+          ctx.fillText(`${dev.temp_c ?? 25.0}C  ${dev.humi_pct ?? 48}%RH`, 24, 152);
+          ctx.fillText("Sealing GNSS + Env...", 24, 188);
+          return;
+        }
+
+        // Radar background
+        ctx.fillStyle = inFence ? "#0A1E19" : "#0C151E";
+        ctx.fillRect(0, 0, W, H);
+
+        const cx = 102;
+        const cy = 128;
+        const rMax = 88;
+
+        // Concentric rings (500m / 250m / 50m fence)
+        ctx.strokeStyle = "#225B50";
+        ctx.lineWidth = 1.4;
+        [rMax, 58].forEach((r) => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+
+        // 50m geofence inner ring (sqrt(50/500) * 84 ~= 27px)
+        ctx.strokeStyle = inFence ? "#34F5A8" : "#1C9B7C";
+        ctx.lineWidth = inFence ? 2.8 : 1.8;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+        ctx.stroke();
+        if (inFence) {
+          ctx.fillStyle = "rgba(52, 245, 168, 0.14)";
+          ctx.fill();
+        }
+
+        // Crosshairs
+        ctx.strokeStyle = "rgba(56, 148, 128, 0.45)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx - rMax, cy); ctx.lineTo(cx + rMax, cy);
+        ctx.moveTo(cx, cy - rMax); ctx.lineTo(cx, cy + rMax);
+        ctx.stroke();
+
+        // Rotating sweep wedge
+        if (!reduceMotion) state.sweepDeg = (state.sweepDeg + 3.2) % 360;
+        const rad = (state.sweepDeg * Math.PI) / 180;
+        ctx.strokeStyle = "#5EFFC2";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.sin(rad) * (rMax - 2), cy - Math.cos(rad) * (rMax - 2));
+        ctx.stroke();
+
+        // North label
+        ctx.fillStyle = "#9FB9C8";
+        ctx.font = "600 13px 'Cascadia Code', monospace";
+        ctx.fillText("N", cx - 4, 24);
+        ctx.font = "11px 'Cascadia Code', monospace";
+        ctx.fillText("50m", cx + 18, cy - 22);
+
+        // Capsule target blips
+        const rng = Number((dev && dev.radar_range_m) || 500);
+        targets.slice(0, 8).forEach((t, idx) => {
+          const frac = Math.min(1, Math.max(0, Number(t.dist_m || 0) / Math.max(10, rng)));
+          const rScaled = Math.sqrt(frac) * (rMax - 6);
+          const br = (Number(t.bearing_deg || 0) * Math.PI) / 180;
+          const px = cx + Math.sin(br) * rScaled;
+          const py = cy - Math.cos(br) * rScaled;
+          ctx.fillStyle = t.in_fence ? "#FF6B57" : (idx === 0 ? "#FDE047" : "#F59E0B");
+          ctx.beginPath();
+          ctx.arc(px, py, idx === 0 ? 5.2 : 4, 0, Math.PI * 2);
+          ctx.fill();
+          if (idx === 0) {
+            ctx.strokeStyle = "#FFFFFF";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(px, py, 8.5, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        });
+
+        // Self center dot
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Right telemetry sidebar (matching ST7735 layout)
+        ctx.fillStyle = "#121D28";
+        ctx.fillRect(202, 0, 118, H);
+        ctx.strokeStyle = "#24574D";
+        ctx.beginPath(); ctx.moveTo(202, 0); ctx.lineTo(202, H); ctx.stroke();
+
+        const badgeColor = fsm === "PLAYING_CAPSULE" ? "#0E7A5F" : (inFence ? "#128A5C" : "#0067C0");
+        const badgeText = fsm === "PLAYING_CAPSULE" ? "PLAYING" : (fsm === "FETCHING_AUDIO" ? "4G GET" : (inFence ? "IN 50M!" : "4G OK"));
+        ctx.fillStyle = badgeColor;
+        ctx.fillRect(210, 10, 100, 26);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "700 13px 'Cascadia Code', monospace";
+        ctx.fillText(badgeText, 224, 28);
+
+        const distStr = dev && dev.nearest_dist_m != null ? `${Math.round(dev.nearest_dist_m)}m` : "--m";
+        const dirStr = (targets[0] && targets[0].dir_en) || "--";
+        ctx.fillStyle = inFence ? "#FDE047" : "#FFFFFF";
+        ctx.font = "700 24px 'Cascadia Code', monospace";
+        ctx.fillText(distStr, 212, 72);
+
+        ctx.fillStyle = "#6EE7B7";
+        ctx.font = "600 13px 'Cascadia Code', monospace";
+        ctx.fillText("DIR: " + dirStr, 212, 98);
+        ctx.fillStyle = "#B8CBD8";
+        ctx.fillText("CAP: " + (dev ? dev.nearby_count : 0), 212, 122);
+
+        ctx.fillStyle = "#FCD34D";
+        ctx.fillText(`${dev && dev.temp_c != null ? dev.temp_c.toFixed(1) : "--"} C`, 212, 168);
+        ctx.fillStyle = "#A9C0CF";
+        ctx.fillText(`${dev && dev.humi_pct != null ? Math.round(dev.humi_pct) : "--"}% RH`, 212, 192);
+        ctx.fillText(`${dev && dev.light_lux != null ? dev.light_lux : "--"} lx`, 212, 216);
+        ctx.fillStyle = "#7EA0B5";
+        ctx.font = "11px 'Cascadia Code', monospace";
+        ctx.fillText(fsm.slice(0, 13), 212, 242);
+      }
+
+      if (!reduceMotion) {
+        setInterval(drawRadarCanvas, 90);
+      }
+
+      // ===== Global Audio Player & Waveform =====
+      const audioEl = el("globalAudio");
+
+      function renderWaveform(container, bars, progressRatio, isAmber = false) {
+        const arr = (bars && bars.length) ? bars : Array.from({ length: 32 }, (_, i) => 16 + ((i * 19) % 72));
+        const cut = Math.floor(arr.length * Math.max(0, Math.min(1, progressRatio)));
+        container.innerHTML = arr.map((h, i) => {
+          const cls = `wave-bar${isAmber ? " amber" : ""}${i < cut ? " played" : ""}`;
+          return `<div class="${cls}" style="height:${Math.max(12, Math.min(100, h))}%"></div>`;
+        }).join("");
+      }
+
+      async function playCapsuleInBrowser(capsuleId, autoFromFence = false) {
+        const cap = state.capsules.find((c) => c.capsule_id === capsuleId);
+        if (!cap) return;
+        state.selectedCapsuleId = capsuleId;
+        state.playingCapsuleId = capsuleId;
+        renderUnsealCard();
+        audioEl.src = apiUrl(`api/capsules/${encodeURIComponent(capsuleId)}/audio.wav?t=${Date.now()}`);
+        try {
+          await audioEl.play();
+          el("btnPlayUnseal").textContent = "暂停播放";
+          if (!autoFromFence) {
+            fetch(apiUrl(`api/capsules/${encodeURIComponent(capsuleId)}/unlock`), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ device_id: "web_visitor", method: "web_listen" }),
+            }).catch(() => {});
+          }
+        } catch (err) {
+          if (autoFromFence) {
+            toast("浏览器限制自动发声，请点击右侧「播放原声」收听胶囊留言", "warn");
+          } else {
+            toast("播放失败：" + err.message, "err");
+          }
+        }
+      }
+
+      audioEl.addEventListener("timeupdate", () => {
+        const cur = audioEl.currentTime || 0;
+        const dur = audioEl.duration || (currentCapsule() ? currentCapsule().duration_s : 0) || 1;
+        el("audioClock").textContent = `${fmtDur(cur)} / ${fmtDur(dur)}`;
+        const cap = currentCapsule();
+        if (cap && state.playingCapsuleId === cap.capsule_id) {
+          renderWaveform(el("unsealWave"), cap.waveform, cur / dur, cap.scene_tag === "文旅打卡");
+        }
+      });
+      audioEl.addEventListener("ended", () => {
+        el("btnPlayUnseal").textContent = "重新播放原声";
+        const cap = currentCapsule();
+        if (cap) renderWaveform(el("unsealWave"), cap.waveform, 1, cap.scene_tag === "文旅打卡");
+      });
+
+      el("unsealWave").addEventListener("click", (e) => {
+        if (!audioEl.duration) return;
+        const rect = el("unsealWave").getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        audioEl.currentTime = ratio * audioEl.duration;
+      });
+
+      el("btnPlayUnseal").addEventListener("click", () => {
+        const cap = currentCapsule();
+        if (!cap) return;
+        if (state.playingCapsuleId === cap.capsule_id && !audioEl.paused) {
+          audioEl.pause();
+          el("btnPlayUnseal").textContent = "继续播放";
+        } else if (state.playingCapsuleId === cap.capsule_id && audioEl.src) {
+          audioEl.play().then(() => { el("btnPlayUnseal").textContent = "暂停播放"; }).catch(() => {});
+        } else {
+          playCapsuleInBrowser(cap.capsule_id, false);
+        }
+      });
+
+      el("btnSendToBoard").addEventListener("click", async () => {
+        const cap = currentCapsule();
+        const dev = currentDevice();
+        if (!cap || !dev) return;
+        try {
+          const resp = await fetch(apiUrl(`api/devices/${encodeURIComponent(dev.device_id)}/cmd`), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "play_capsule",
+              capsule_id: cap.capsule_id,
+              title: cap.title,
+              author: cap.author,
+              temp_c: cap.temp_c,
+              light_label: cap.light_label,
+              created_at: cap.created_at,
+              duration_s: cap.duration_s,
+            }),
+          });
+          const res = await resp.json();
+          if (res.ok) {
+            toast(`已通过 4G 通知 ${dev.device_name} 下载并播报《${cap.title}》`, "ok");
+            refreshState();
+          }
+        } catch (err) {
+          toast("指令下发失败：" + err.message, "err");
+        }
+      });
+
+      function renderUnsealCard() {
+        const cap = currentCapsule();
+        const dev = currentDevice();
+        const card = el("unsealCard");
+        if (!cap) {
+          el("btnPlayUnseal").disabled = true;
+          el("btnSendToBoard").disabled = true;
+          return;
+        }
+        el("btnPlayUnseal").disabled = false;
+        el("btnSendToBoard").disabled = false;
+
+        const dist = dev && dev.lat != null ? haversineM(dev.lat, dev.lon, cap.lat, cap.lon) : null;
+        const fenceR = Number((dev && dev.fence_radius_m) || 50);
+        const inside = dist !== null && dist <= fenceR;
+        card.classList.toggle("locked", inside);
+
+        el("unsealBadge").textContent = inside
+          ? `已步入 ${fenceR}m 围栏 · 时空胶囊已解锁`
+          : `${cap.scene_tag} · 由 ${cap.author} 封存于 ${cap.created_at}`;
+        el("unsealTitle").textContent = cap.title;
+        const dp = el("unsealDistPill");
+        dp.className = "pill " + (inside ? "pill-radar" : "pill-amber");
+        dp.textContent = dist !== null ? (inside ? `围栏内 ${dist} m` : `距 ${dist} m`) : `${cap.duration_s}s`;
+
+        el("unsealEnvChips").innerHTML = [
+          `<span class="chip">当时气温 ${cap.temp_c}°C</span>`,
+          `<span class="chip">湿度 ${cap.humi_pct}%RH</span>`,
+          `<span class="chip">${esc(cap.light_label)}</span>`,
+          `<span class="chip tabular">${cap.duration_s}s · ${(cap.audio_bytes / 1024).toFixed(1)} KB</span>`,
+        ].join("");
+        el("unsealNote").textContent = cap.note_text || `封存于 ${cap.place_name}`;
+
+        const ratio = (state.playingCapsuleId === cap.capsule_id && audioEl.duration)
+          ? (audioEl.currentTime / audioEl.duration)
+          : 0;
+        renderWaveform(el("unsealWave"), cap.waveform, ratio, cap.scene_tag === "文旅打卡");
+        el("audioClock").textContent = `${fmtDur(state.playingCapsuleId === cap.capsule_id ? audioEl.currentTime : 0)} / ${fmtDur(cap.duration_s)}`;
+        el("btnPlayUnseal").textContent = (state.playingCapsuleId === cap.capsule_id && !audioEl.paused) ? "暂停播放" : "播放原声";
+      }
+
+      // ===== Render KPI Strip, Archive Cards, Hardware Diagnostics =====
+      function renderKpisAndHeader() {
+        const dev = currentDevice();
+        const stats = state.stats || {};
+        el("kpiCapsules").textContent = `${stats.capsules || state.capsules.length} 枚`;
+        el("kpiPlays").textContent = `累计拆封 ${stats.total_plays || 0} 次`;
+        el("kpiAudioSize").textContent = `8kHz PCM 原声仓 · ${((stats.total_audio_bytes || 0) / 1024).toFixed(1)} KB`;
+
+        const mq = state.mqtt || {};
+        const mqBadge = el("mqttBadge");
+        mqBadge.className = "pill " + (mq.connected ? "pill-radar" : "pill-amber");
+        mqBadge.innerHTML = `<span class="pill-dot"></span><span>${mq.connected ? "4G MQTT 双通道在线" : "HTTP 音频链路就绪"}</span>`;
+
+        // Update device dropdown without clobbering user choice
+        const sel = el("deviceSelect");
+        const optsHtml = state.devices.map((d) => {
+          const tag = d.is_demo ? "[演练]" : (d.online ? "[真机在线]" : "[真机离线]");
+          return `<option value="${esc(d.device_id)}">${esc(d.device_name)} ${tag}</option>`;
+        }).join("");
+        if (sel.innerHTML !== optsHtml) {
+          sel.innerHTML = optsHtml;
+        }
+        if (dev) sel.value = dev.device_id;
+
+        if (!dev) return;
+
+        const stBadge = el("kpiStateBadge");
+        const stateLabels = {
+          EXPLORING: ["雷达探索中", "pill-brand"],
+          FENCE_LOCKED: ["50m 围栏亮起", "pill-radar"],
+          FETCHING_AUDIO: ["4G 拉取音频", "pill-brand"],
+          PLAYING_CAPSULE: ["原声拆封中", "pill-radar"],
+          RECORDING: ["MIC1 录音中", "pill-danger"],
+          SEALING_UPLOAD: ["4G 封存上传", "pill-amber"],
+        };
+        const [stTxt, stCls] = stateLabels[dev.fsm_state] || [dev.fsm_state, "pill-brand"];
+        stBadge.className = "pill " + stCls;
+        stBadge.innerHTML = `<span class="pill-dot"></span><span>${stTxt}</span>`;
+
+        el("kpiNearestDist").textContent = dev.nearest_dist_m != null
+          ? `${dev.nearest_dist_m} m ${dev.nearest_dir_cn ? "· " + dev.nearest_dir_cn : ""}`
+          : "-- m";
+        el("kpiNearestName").textContent = dev.nearest_title
+          ? `最近胶囊：${dev.nearest_title}`
+          : "附近 500 米内暂无胶囊";
+
+        el("kpiTempHumi").textContent = `${dev.temp_c != null ? dev.temp_c.toFixed(1) : "--"} °C / ${dev.humi_pct != null ? Math.round(dev.humi_pct) : "--"}%`;
+        el("kpiLightLabel").textContent = dev.light_label || "--";
+        el("kpiLightDetail").textContent = `${dev.light_v != null ? dev.light_v.toFixed(2) : "--"} V · 约 ${dev.light_lux ?? "--"} lx`;
+
+        el("kpiMediaTag").textContent = dev.media || "UFS";
+        el("kpiSignal").textContent = dev.rsrp != null ? `${dev.rsrp} dBm (CSQ ${dev.csq ?? "--"})` : "已注网";
+        el("kpiMemStorage").textContent = `RAM ${Math.round((dev.mem_free_bytes || 0) / 1024)} KB · 存储 ${Math.round((dev.media_free_bytes || 0) / 1024)} KB`;
+
+        el("deviceStatusLine").textContent = `${dev.device_name}：${dev.note || "雷达扫描运行中"}`;
+        el("demoStepNote").textContent = (state.demo && state.demo.step_note) || "演练导演台就绪";
+      }
+
+      function renderArchive() {
+        const dev = currentDevice();
+        const fenceR = Number((dev && dev.fence_radius_m) || 50);
+        const filtered = state.capsules.filter((c) => state.sceneFilter === "全部" || c.scene_tag === state.sceneFilter);
+        el("archiveCountText").textContent = `显示 ${filtered.length} / ${state.capsules.length} 枚地理语音胶囊`;
+
+        if (!filtered.length) {
+          el("capsuleGrid").innerHTML = '<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--ink-secondary);">当前分类下还没有语音胶囊，可以切换到「录音封存新漂流瓶」录制第一段声音。</div>';
+          return;
+        }
+
+        el("capsuleGrid").innerHTML = filtered.map((cap) => {
+          const dist = dev && dev.lat != null ? haversineM(dev.lat, dev.lon, cap.lat, cap.lon) : null;
+          const inside = dist !== null && dist <= fenceR;
+          const bars = (cap.waveform || []).map((h) => `<div class="wave-bar" style="height:${Math.max(12, Math.min(100, h))}%"></div>`).join("");
+          return `
+            <article class="cap-card ${inside ? "in-fence" : ""}">
+              <div class="cap-head">
+                <div>
+                  <div class="cap-title">${esc(cap.title)}</div>
+                  <div class="cap-sub">${esc(cap.author)} · ${esc(cap.place_name)} · ${esc(cap.created_at)}</div>
+                </div>
+                <span class="pill ${inside ? "pill-radar" : "pill-amber"}">${esc(cap.scene_tag)}${dist !== null ? " · " + dist + "m" : ""}</span>
+              </div>
+              <p class="cap-note">${esc(cap.note_text || "实景录制的时空语音漂流瓶")}</p>
+              <div class="env-chips">
+                <span class="chip">${cap.temp_c}°C / ${cap.humi_pct}%RH</span>
+                <span class="chip">${esc(cap.light_label)}</span>
+                <span class="chip tabular">${cap.duration_s}s · ${(cap.audio_bytes / 1024).toFixed(1)} KB</span>
+                <span class="chip">拆封 ${cap.play_count} 次</span>
+                ${cap.backfilled ? '<span class="chip" style="color:var(--amber);">断网补传</span>' : ""}
+              </div>
+              <div class="wave-box" data-play-cap="${esc(cap.capsule_id)}" title="点击播放原声">${bars}</div>
+              <div class="cap-foot">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button class="btn btn-primary btn-sm" data-play-cap="${esc(cap.capsule_id)}" type="button">试听原声</button>
+                  <button class="btn btn-sm" data-focus-cap="${esc(cap.capsule_id)}" type="button">地图定位</button>
+                  <button class="btn btn-radar btn-sm" data-board-cap="${esc(cap.capsule_id)}" type="button">开发板播报</button>
+                </div>
+                ${cap.is_demo ? '<span style="font-size:11.5px;color:var(--ink-muted);">内置示例</span>' : `<button class="btn btn-subtle btn-sm" data-del-cap="${esc(cap.capsule_id)}" type="button" style="color:var(--danger);">删除</button>`}
+              </div>
+            </article>
+          `;
+        }).join("");
+      }
+
+      el("capsuleGrid").addEventListener("click", async (e) => {
+        const playBtn = e.target.closest("[data-play-cap]");
+        if (playBtn) {
+          playCapsuleInBrowser(playBtn.dataset.playCap, false);
+          return;
+        }
+        const focusBtn = e.target.closest("[data-focus-cap]");
+        if (focusBtn) {
+          const cap = state.capsules.find((c) => c.capsule_id === focusBtn.dataset.focusCap);
+          if (cap) {
+            state.selectedCapsuleId = cap.capsule_id;
+            renderUnsealCard();
+            renderMap();
+            const pos = displayCoord(cap.lat, cap.lon);
+            if (reduceMotion) map.setView(pos, 17);
+            else map.flyTo(pos, 17, { duration: 0.7 });
+            window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+          }
+          return;
+        }
+        const boardBtn = e.target.closest("[data-board-cap]");
+        if (boardBtn) {
+          state.selectedCapsuleId = boardBtn.dataset.boardCap;
+          renderUnsealCard();
+          el("btnSendToBoard").click();
+          return;
+        }
+        const delBtn = e.target.closest("[data-del-cap]");
+        if (delBtn) {
+          const cid = delBtn.dataset.delCap;
+          const resp = await fetch(apiUrl(`api/capsules/${encodeURIComponent(cid)}`), { method: "DELETE" });
+          const res = await resp.json();
+          if (res.ok) {
+            toast("已删除该语音胶囊", "ok");
+            refreshState();
+          } else {
+            toast("删除失败：" + (res.reason || "受保护"), "warn");
+          }
+        }
+      });
+
+      function renderHardwareAndLogs() {
+        const dev = currentDevice();
+        if (dev) {
+          const items = [
+            ["设备 ID / 固件", `${dev.device_id} (v${dev.fw_version || "1.0.0"})`],
+            ["在线状态", dev.online ? "在线（活跃回报）" : `离线（${dev.last_seen_age_s}s 前）`],
+            ["蜂窝 IP / 代理", `${dev.ip_addr || "--"} · ${dev.active_broker || "--"}`],
+            ["4G 射频质量", `RSRP ${dev.rsrp ?? "--"} dBm · CSQ ${dev.csq ?? "--"} · SINR ${dev.sinr ?? "--"} dB`],
+            ["音频与彩屏外设", `Audio ${dev.audio_available ? "就绪" : "异常"} · ST7735 ${dev.lcd_available ? "就绪" : "未接"}`],
+            ["定位模式 / 卫星", `${dev.loc_source || "--"} · ${dev.satellites ?? 0} 颗星`],
+            ["音频存储介质", `${dev.media || "UFS"} · 可用 ${(Number(dev.media_free_bytes || 0) / 1024).toFixed(1)} KB`],
+            ["运行内存 / 离线待补传", `RAM ${(Number(dev.mem_free_bytes || 0) / 1024).toFixed(1)} KB · 队列 ${dev.pending_offline_count || 0}`],
+          ];
+          el("hwDiagGrid").innerHTML = items.map(([k, v]) => `
+            <div class="kv-item"><div class="kv-k">${esc(k)}</div><div class="kv-v mono">${esc(v)}</div></div>
+          `).join("");
+        }
+
+        el("unlockLogList").innerHTML = state.unlockLogs.length
+          ? state.unlockLogs.map((u) => `
+              <div class="log-row">
+                <div>
+                  <strong>${esc(u.capsule_title || u.capsule_id)}</strong>
+                  <div style="color:var(--ink-secondary);margin-top:2px;">设备 ${esc(u.device_id)} · 距离 ${u.dist_m}m · ${esc(u.method)}</div>
+                </div>
+                <span class="mono" style="color:var(--ink-muted);white-space:nowrap;">${esc((u.created_at || "").slice(5, 19))}</span>
+              </div>
+            `).join("")
+          : '<div style="color:var(--ink-muted);padding:12px;">暂无拆封记录，尝试在地图中走近任意 50 米围栏。</div>';
+
+        el("eventLogList").innerHTML = state.events.length
+          ? state.events.map((ev) => `
+              <div class="log-row">
+                <div>
+                  <strong>${esc(ev.kind)}</strong>
+                  <div style="color:var(--ink-secondary);margin-top:2px;">${esc(ev.summary)}</div>
+                </div>
+                <span class="mono" style="color:var(--ink-muted);white-space:nowrap;">${esc((ev.created_at || "").slice(5, 19))}</span>
+              </div>
+            `).join("")
+          : '<div style="color:var(--ink-muted);padding:12px;">暂无系统事件。</div>';
+      }
+
+      // ===== Web Audio API Real Microphone PCM WAV Recorder =====
+      let audioCtx = null;
+      let mediaStream = null;
+      let processorNode = null;
+      let recChunks = [];
+      let recSampleRate = 44100;
+      let recTimer = null;
+      let recStartTs = 0;
+
+      function encodeWavFromFloat32(chunks, sampleRate) {
+        let totalLen = 0;
+        chunks.forEach((c) => { totalLen += c.length; });
+        const merged = new Float32Array(totalLen);
+        let offset = 0;
+        chunks.forEach((c) => { merged.set(c, offset); offset += c.length; });
+
+        const buf = new ArrayBuffer(44 + totalLen * 2);
+        const view = new DataView(buf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + totalLen * 2, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, totalLen * 2, true);
+        let pos = 44;
+        for (let i = 0; i < totalLen; i++) {
+          const s = Math.max(-1, Math.min(1, merged[i]));
+          view.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          pos += 2;
+        }
+        return new Blob([buf], { type: "audio/wav" });
+      }
+
+      function drawMicWaveform(floatBuf) {
+        const c = el("micCanvas");
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.strokeStyle = "#0067C0";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        const step = Math.max(1, Math.floor(floatBuf.length / c.width));
+        for (let x = 0; x < c.width; x++) {
+          const v = floatBuf[x * step] || 0;
+          const y = (0.5 + v * 0.45) * c.height;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      el("btnWebRecStart").addEventListener("click", async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          toast("当前浏览器环境不支持麦克风采集，可直接点击「封存到地图坐标点」使用内置声景音。", "warn");
+          return;
+        }
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new Ctx();
+          recSampleRate = audioCtx.sampleRate || 44100;
+          const src = audioCtx.createMediaStreamSource(mediaStream);
+          processorNode = audioCtx.createScriptProcessor(2048, 1, 1);
+          recChunks = [];
+          processorNode.onaudioprocess = (ev) => {
+            if (!state.isRecordingWeb) return;
+            const input = ev.inputBuffer.getChannelData(0);
+            recChunks.push(new Float32Array(input));
+            drawMicWaveform(input);
+          };
+          src.connect(processorNode);
+          processorNode.connect(audioCtx.destination);
+          state.isRecordingWeb = true;
+          recStartTs = Date.now();
+          el("btnWebRecStart").disabled = true;
+          el("btnWebRecStop").disabled = false;
+          el("btnWebRecPreview").disabled = true;
+          recTimer = setInterval(() => {
+            const sec = ((Date.now() - recStartTs) / 1000).toFixed(1);
+            el("webRecStatus").textContent = `录音中 ${sec}s / 最长 15s`;
+            if (Number(sec) >= 15) el("btnWebRecStop").click();
+          }, 120);
+        } catch (err) {
+          toast("无法打开麦克风：" + err.message, "err");
+        }
+      });
+
+      el("btnWebRecStop").addEventListener("click", () => {
+        if (!state.isRecordingWeb) return;
+        state.isRecordingWeb = false;
+        clearInterval(recTimer);
+        try { processorNode && processorNode.disconnect(); } catch (_) {}
+        try { mediaStream && mediaStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        try { audioCtx && audioCtx.close(); } catch (_) {}
+        state.webRecBlob = encodeWavFromFloat32(recChunks, recSampleRate);
+        state.webRecDuration = Math.max(0.5, (Date.now() - recStartTs) / 1000);
+        if (state.webRecUrl) URL.revokeObjectURL(state.webRecUrl);
+        state.webRecUrl = URL.createObjectURL(state.webRecBlob);
+        el("btnWebRecStart").disabled = false;
+        el("btnWebRecStop").disabled = true;
+        el("btnWebRecPreview").disabled = false;
+        el("webRecStatus").textContent = `已录制 ${state.webRecDuration.toFixed(1)}s (${(state.webRecBlob.size / 1024).toFixed(1)} KB WAV)`;
+        toast("录音完成，点击「封存到地图坐标点」即可发布！", "ok");
+      });
+
+      el("btnWebRecPreview").addEventListener("click", () => {
+        if (!state.webRecUrl) return;
+        const preview = new Audio(state.webRecUrl);
+        preview.play().catch(() => {});
+      });
+
+      el("btnWebSeal").addEventListener("click", async () => {
+        const dev = currentDevice();
+        const title = el("fTitle").value.trim() || `声景漂流瓶 ${new Date().toTimeString().slice(0, 5)}`;
+        const meta = {
+          title,
+          author: el("fAuthor").value.trim() || "拾声旅人",
+          scene_tag: el("fScene").value,
+          place_name: el("fPlace").value.trim() || "地图实景坐标",
+          lat: Number(el("fLat").value || 31.20445),
+          lon: Number(el("fLon").value || 121.58735),
+          note_text: el("fNote").value.trim() || "通过时空声景漂流瓶网页工作台封存的地理语音胶囊。",
+          temp_c: (dev && dev.temp_c != null) ? dev.temp_c : 24.2,
+          humi_pct: (dev && dev.humi_pct != null) ? dev.humi_pct : 48.0,
+          light_v: (dev && dev.light_v != null) ? dev.light_v : 1.08,
+          light_lux: (dev && dev.light_lux != null) ? dev.light_lux : 420,
+          light_label: (dev && dev.light_label) || "明亮自然光",
+          device_id: "web_studio",
+        };
+        el("btnWebSeal").disabled = true;
+        try {
+          let resp;
+          if (state.webRecBlob) {
+            const arrBuf = await state.webRecBlob.arrayBuffer();
+            const metaB64 = btoa(unescape(encodeURIComponent(JSON.stringify(meta))));
+            resp = await fetch(apiUrl("api/capsules/upload"), {
+              method: "POST",
+              headers: {
+                "Content-Type": "audio/wav",
+                "X-Capsule-Meta": metaB64,
+              },
+              body: arrBuf,
+            });
+          } else {
+            meta.motif = meta.scene_tag === "校园时光" ? "campus" : (meta.scene_tag === "骑行路书" ? "cycling" : "morning");
+            resp = await fetch(apiUrl("api/capsules/upload"), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(meta),
+            });
+          }
+          const res = await resp.json();
+          if (res.ok) {
+            state.selectedCapsuleId = res.capsule_id;
+            state.webRecBlob = null;
+            el("webRecStatus").textContent = "已封存上云，可继续录制下一枚";
+            el("btnWebRecPreview").disabled = true;
+            toast(`封存成功！新语音胶囊 ${res.capsule_id} 已落点地图`, "ok");
+            await refreshState();
+          } else {
+            toast("封存失败：" + (res.error || "未知错误"), "err");
+          }
+        } catch (err) {
+          toast("上传请求失败：" + err.message, "err");
+        } finally {
+          el("btnWebSeal").disabled = false;
+        }
+      });
+
+      // ===== Remote Hardware Commands & UI Wire-up =====
+      el("btnHwRecordSeal").addEventListener("click", async () => {
+        const dev = currentDevice();
+        if (!dev) return;
+        const cmd = {
+          action: "record_seal",
+          duration_s: Number(el("hwRecDur").value || 4),
+          title: el("hwRecTitle").value.trim() || "开发板 MIC1 现场声景留言",
+          author: el("hwRecAuthor").value.trim() || "真机持有人",
+          scene_tag: el("hwRecScene").value || "真机封存",
+          place_name: el("hwRecPlace").value.trim() || "真机实采点",
+        };
+        try {
+          const resp = await fetch(apiUrl(`api/devices/${encodeURIComponent(dev.device_id)}/cmd`), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(cmd),
+          });
+          const res = await resp.json();
+          if (res.ok) {
+            toast(`已触发 ${dev.device_name} 启动 MIC1 录音（${cmd.duration_s}s）并 4G 封存`, "ok");
+            setTimeout(refreshState, 1500);
+          }
+        } catch (err) {
+          toast("指令发送失败：" + err.message, "err");
+        }
+      });
+
+      el("btnHwClearVirtual").addEventListener("click", async () => {
+        const dev = currentDevice();
+        if (!dev) return;
+        await fetch(apiUrl(`api/devices/${encodeURIComponent(dev.device_id)}/cmd`), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "clear_virtual_pos" }),
+        });
+        toast("已下发切回真实 GNSS 卫星定位指令", "ok");
+        refreshState();
+      });
+
+      el("btnSaveCfg").addEventListener("click", async () => {
+        const dev = currentDevice();
+        if (!dev) return;
+        const cfg = {
+          fence_radius_m: Number(el("cfgFence").value || 50),
+          radar_range_m: Number(el("cfgRadar").value || 500),
+          speaker_volume: Number(el("cfgVol").value || 4),
+          auto_play_in_fence: el("cfgAutoPlay").value === "true",
+        };
+        await fetch(apiUrl(`api/devices/${encodeURIComponent(dev.device_id)}/cmd`), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "config", config: cfg }),
+        });
+        toast(`参数已下发（围栏 ${cfg.fence_radius_m}m，雷达 ${cfg.radar_range_m}m）`, "ok");
+        refreshState();
+      });
+
+      el("btnSyncNearby").addEventListener("click", async () => {
+        const dev = currentDevice();
+        if (!dev) return;
+        await fetch(apiUrl(`api/devices/${encodeURIComponent(dev.device_id)}/cmd`), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "sync_nearby" }),
+        });
+        toast("已指令寻宝盒立即拉取 500m 附近胶囊", "info");
+      });
+
+      el("btnPingDev").addEventListener("click", async () => {
+        const dev = currentDevice();
+        if (!dev) return;
+        await fetch(apiUrl(`api/devices/${encodeURIComponent(dev.device_id)}/cmd`), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "ping" }),
+        });
+        toast("已发送 4G 状态巡检指令", "info");
+        setTimeout(refreshState, 900);
+      });
+
+      document.querySelectorAll("[data-scenario]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const sc = btn.dataset.scenario;
+          state.selectedDeviceId = (state.demo && state.demo.device_id) || "demo_explorer_02";
+          const resp = await fetch(apiUrl("api/demo/scenario"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ scenario: sc }),
+          });
+          const res = await resp.json();
+          if (res.ok) {
+            toast(`已启动演练场景：${btn.textContent}`, "ok");
+            refreshState();
+          }
+        });
+      });
+
+      // Map mode & tile toggles
+      function setMapMode(mode) {
+        state.mapMode = mode;
+        el("modeWalkBtn").classList.toggle("active", mode === "walk");
+        el("modePickBtn").classList.toggle("active", mode === "pick");
+        el("mapModeHint").textContent = mode === "walk"
+          ? "点击地图任意坐标，模拟寻宝盒走近 50 米围栏触发彩屏雷达亮起与 4G 原声拆封。"
+          : "点击地图任意位置，即可将精确经纬度填入下方「录音封存新漂流瓶」表单。";
+      }
+      el("modeWalkBtn").addEventListener("click", () => setMapMode("walk"));
+      el("modePickBtn").addEventListener("click", () => setMapMode("pick"));
+
+      el("btnTileToggle").addEventListener("click", () => {
+        if (state.tileMode === "amap") {
+          map.removeLayer(amapLayer);
+          osmLayer.addTo(map);
+          state.tileMode = "osm";
+          el("btnTileToggle").textContent = "底图：OSM 全球";
+        } else {
+          map.removeLayer(osmLayer);
+          amapLayer.addTo(map);
+          state.tileMode = "amap";
+          el("btnTileToggle").textContent = "底图：高德浅色";
+        }
+        renderMap();
+      });
+
+      el("btnCenterDev").addEventListener("click", () => {
+        const dev = currentDevice();
+        if (!dev || dev.lat == null) return;
+        const pos = displayCoord(dev.lat, dev.lon);
+        if (reduceMotion) map.setView(pos, 16);
+        else map.flyTo(pos, 16, { duration: 0.6 });
+      });
+
+      // Pivot tabs
+      function switchTab(tabId) {
+        document.querySelectorAll(".pivot-tab").forEach((t) => {
+          const active = t.id === tabId;
+          t.setAttribute("aria-selected", active ? "true" : "false");
+          const pane = el(t.getAttribute("aria-controls"));
+          if (pane) pane.classList.toggle("active", active);
+        });
+      }
+      document.querySelectorAll(".pivot-tab").forEach((t) => {
+        t.addEventListener("click", () => switchTab(t.id));
+      });
+      el("btnJumpBury").addEventListener("click", () => {
+        switchTab("tabStudio");
+        el("paneStudio").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      });
+      el("btnPickOnMap").addEventListener("click", () => {
+        setMapMode("pick");
+        window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+        toast("请在上方地图点击想要埋藏语音胶囊的位置", "info");
+      });
+
+      // Scene filters
+      el("sceneFilters").addEventListener("click", (e) => {
+        const b = e.target.closest(".filter-btn");
+        if (!b) return;
+        state.sceneFilter = b.dataset.tag;
+        document.querySelectorAll("#sceneFilters .filter-btn").forEach((x) => x.classList.toggle("active", x === b));
+        renderArchive();
+      });
+
+      el("deviceSelect").addEventListener("change", () => {
+        state.selectedDeviceId = el("deviceSelect").value;
+        renderAll();
+      });
+      el("btnRefresh").addEventListener("click", () => refreshState(true));
+
+      function renderAll() {
+        renderKpisAndHeader();
+        renderMap();
+        renderUnsealCard();
+        renderArchive();
+        renderHardwareAndLogs();
+        drawRadarCanvas();
+      }
+
+      async function refreshState(manual = false) {
+        try {
+          const resp = await fetch(apiUrl("api/state"), { cache: "no-store" });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const data = await resp.json();
+          state.devices = data.devices || [];
+          state.capsules = data.capsules || [];
+          state.unlockLogs = data.unlock_logs || [];
+          state.events = data.events || [];
+          state.stats = data.stats || {};
+          state.mqtt = data.mqtt || {};
+          state.demo = data.demo || {};
+
+          if (!state.selectedDeviceId && state.devices.length) {
+            // 优先选在线真机，否则选第一个设备
+            const onlineReal = state.devices.find((d) => !d.is_demo && d.online);
+            state.selectedDeviceId = onlineReal ? onlineReal.device_id : state.devices[0].device_id;
+          }
+          const dev = currentDevice();
+          if (dev && dev.active_capsule_id) {
+            state.selectedCapsuleId = dev.active_capsule_id;
+          } else if (!state.selectedCapsuleId && state.capsules.length) {
+            state.selectedCapsuleId = (dev && dev.nearest_capsule_id) || state.capsules[0].capsule_id;
+          }
+
+          renderAll();
+          if (manual) toast("已同步最新空间胶囊与真机状态", "ok");
+        } catch (err) {
+          if (manual) toast("刷新失败：" + err.message, "err");
+        }
+      }
+
+      refreshState();
+      setInterval(() => refreshState(false), 3000);
+    })();
+  </script>
+</body>
+</html>
