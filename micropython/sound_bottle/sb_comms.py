@@ -2,6 +2,7 @@
 
 import gc
 import json
+import sys
 import sb_clock
 import sb_geo
 
@@ -145,28 +146,40 @@ class SoundHttpClient:
         host = str(self.cfg.get("cloud_host", "203-0-113-10.sslip.io"))
         port = int(self.cfg.get("cloud_port", 443))
         use_tls = bool(self.cfg.get("cloud_tls", True))
+        # 固件的 server_hostname 是否执行证书主机名校验尚无证据。
+        # 在确认之前，不允许设备发送云端数据，包括明文 HTTP。
+        if getattr(sys.implementation, "name", "") != "cpython":
+            raise RuntimeError("device HTTP(S) disabled: TLS hostname verification unverified")
+        if not use_tls and host != "127.0.0.1":
+            raise RuntimeError("plaintext HTTP is restricted to local simulation")
+        if use_tls and self._socket_factory is not None:
+            raise RuntimeError("custom socket factory cannot establish verified TLS")
         if self._socket_factory is not None:
             return self._socket_factory(host, port, use_tls, timeout), host
+        if use_tls:
+            if ssl is None or not hasattr(ssl, "create_default_context"):
+                raise RuntimeError("verified TLS unavailable")
+            if self._ssl_ctx is None:
+                ctx = ssl.create_default_context()
+                if ctx.verify_mode != ssl.CERT_REQUIRED or not ctx.check_hostname:
+                    raise RuntimeError("verified TLS unavailable")
+                self._ssl_ctx = ctx
         gc.collect()
         addr = socket.getaddrinfo(host, port)[0][-1]
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        if hasattr(s, "settimeout"):
-            s.settimeout(timeout)
-        s.connect(addr)
-        if use_tls:
-            if ssl is None:
+        try:
+            if hasattr(s, "settimeout"):
+                s.settimeout(timeout)
+            s.connect(addr)
+            if use_tls:
+                return self._ssl_ctx.wrap_socket(s, server_hostname=host), host
+            return s, host
+        except Exception:
+            try:
                 s.close()
-                raise RuntimeError("ssl module unavailable")
-            if hasattr(ssl, "SSLContext"):
-                if self._ssl_ctx is None:
-                    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-                    ctx.verify_mode = ssl.CERT_NONE
-                    self._ssl_ctx = ctx
-                ss = self._ssl_ctx.wrap_socket(s, server_hostname=host)
-            else:
-                ss = ssl.wrap_socket(s, server_hostname=host)
-            return ss, host
-        return s, host
+            except Exception:
+                pass
+            raise
 
     def _base_path(self):
         bp = str(self.cfg.get("cloud_base_path", "/bottle") or "").rstrip("/")

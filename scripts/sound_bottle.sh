@@ -13,7 +13,9 @@ case "$CMD" in
     python3 "$ROOT_DIR/tools/deploy_sound_bottle.py" --self-test "$@"
     ;;
   start)
-    python3 -u "$ROOT_DIR/server/sound_bottle_server.py" --host 0.0.0.0 --port 8095 --seed-demo "$@"
+    BOTTLE_HOST="${BOTTLE_HOST:-127.0.0.1}"
+    echo "监听地址: ${BOTTLE_HOST}:8095（控制台没有内建认证；非回环监听前请设置访问控制）"
+    python3 -u "$ROOT_DIR/server/sound_bottle_server.py" --host "${BOTTLE_HOST}" --port 8095 --seed-demo "$@"
     ;;
   sim)
     python3 -u "$ROOT_DIR/server/simulate_sound_bottle.py" "$@"

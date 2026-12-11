@@ -7,7 +7,7 @@
 EC200U-CNAA 是 LTE Cat.1 模组，而底板 STM32F413 只有约 186 KB 的 MicroPython 可用堆内存。如果把几十到上百 KB 的音频塞进 MQTT JSON 消息里做 Base64 传输，既会让体积膨胀三分之一，也容易撑爆 STM32 堆内存并卡死心跳保活。因此整套系统按职责拆成两条通道：
 
 - 控制面走 4G MQTT（`umqtt.simple` 非阻塞轮询 + 22 秒 `ping` 保活），只承载几百字节的设备状态、传感器快照、硬件体检、远程指令和拆封事件。
-- 数据面走 4G HTTPS（`usocket` + `ssl.SSLContext`），上传使用 2 KB 分块流式 `POST`，下载使用单次 TLS `Keep-Alive` 配合 RFC 7233 `HTTP 206 Range` 每次拉取 8 KB。
+- 数据面设计为 4G HTTPS：上传使用 2 KB 分块流式 `POST`，下载使用单次 TLS `Keep-Alive` 配合 RFC 7233 `HTTP 206 Range` 每次拉取 8 KB。设备固件的 TLS 主机名校验尚未证实，当前设备 HTTP(S) 已禁用，详见 [快速上手](quickstart.md)。
 
 ```mermaid
 flowchart LR

@@ -16,18 +16,22 @@ ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 def check_python():
     files = (
         glob.glob(os.path.join(ROOT_DIR, "micropython", "sound_bottle", "*.py"))
-        + [
-            os.path.join(ROOT_DIR, "server", "mqtt_lite.py"),
-            os.path.join(ROOT_DIR, "server", "sound_bottle_engine.py"),
-            os.path.join(ROOT_DIR, "server", "sound_bottle_server.py"),
-            os.path.join(ROOT_DIR, "server", "simulate_sound_bottle.py"),
-            os.path.join(ROOT_DIR, "tools", "deploy_sound_bottle.py"),
-            os.path.join(ROOT_DIR, "tests", "test_sound_bottle.py"),
-        ]
+        + glob.glob(os.path.join(ROOT_DIR, "server", "*.py"))
+        + glob.glob(os.path.join(ROOT_DIR, "tools", "*.py"))
+        + glob.glob(os.path.join(ROOT_DIR, "tests", "*.py"))
     )
-    for fp in sorted(files):
+    for fp in sorted(set(files)):
         py_compile.compile(fp, doraise=True)
-    print(f"[OK] Python 静态语法校验通过（{len(files)} 个文件）")
+    print(f"[OK] Python 静态语法校验通过（{len(set(files))} 个文件）")
+
+
+def check_shell():
+    scripts = sorted(glob.glob(os.path.join(ROOT_DIR, "scripts", "*.sh")))
+    if scripts:
+        res = subprocess.run(["bash", "-n", *scripts])
+        if res.returncode != 0:
+            raise RuntimeError("bash -n failed")
+        print(f"[OK] Shell 脚本语法校验通过（{len(scripts)} 个文件）")
 
 
 def check_js():
@@ -42,7 +46,10 @@ def check_js():
 
 
 def run_pytest():
-    res = subprocess.run([sys.executable, "-m", "pytest", "-v", os.path.join(ROOT_DIR, "tests", "test_sound_bottle.py")])
+    res = subprocess.run([
+        sys.executable, "-m", "pytest", "-v",
+        os.path.join(ROOT_DIR, "tests"),
+    ])
     if res.returncode != 0:
         raise RuntimeError("pytest failed")
 
@@ -84,6 +91,7 @@ def main():
     parser.add_argument("--https-url", default="")
     args = parser.parse_args()
     check_python()
+    check_shell()
     check_js()
     run_pytest()
     if args.https_url:

@@ -19,7 +19,7 @@
 通电前检查四个关键开关与跳线：
 
 1. `S201` 拨至 `DC/USB` 供电侧；户外移动时请给载板供电口接入稳定的 `5V / 2A` 移动电源，普通电脑前置 USB 弱供电在 4G 发射叠加最大音量播音时可能触发模组欠压重启。
-2. `S501` 保持默认 `ESIM` 即可使用板载物联网纯数据卡跑通全部 4G HTTPS 和 MQTT 功能；如改用自有 Nano SIM 卡，将 `S501` 拨至 `USIM` 侧。
+2. `S501` 保持默认 `ESIM` 即可使用板载物联网纯数据卡连接 4G；设备 HTTP(S) 当前已禁用，MQTT 安全限制见下文。如改用自有 Nano SIM 卡，将 `S501` 拨至 `USIM` 侧。
 3. `S502` 拨至 `MCU` 侧，确保 `I2C1` 上的 AHT20（`0x38`）和 LIS2DH12（`0x19`）连通到 STM32。
 4. 编写或修改外设代码时，切勿初始化 `Pin('D8')`。在 STM32 NUCLEO-F413ZH 上，`D8` 映射到 `PD8`，正好是 ST-LINK 串口终端 `USART3_TX`，误操作会立刻断开 REPL。本项目全部引脚均在 `micropython/sound_bottle/sb_config.py` 中使用原生端口名定义。
 
@@ -41,7 +41,7 @@ sudo usermod -aG dialout "$USER"
 
 ## 3. 配置目标服务端地址
 
-如果先在自有云服务器部署了公网 HTTPS 看板（参考 [cloud-deployment.md](cloud-deployment.md)），打开 `micropython/sound_bottle/sb_config.py`，把下面几项改成你的实际值：
+**设备 HTTP(S) 数据连接当前已禁用，MQTT 不受此限制。** 目标固件的 `CERT_REQUIRED` 和加载 CA 的示例并不能证明 `server_hostname` 会校验证书中的主机名；在验证固件之前，设备会拒绝 HTTPS 和明文 HTTP，不会通过 HTTP 上传或下载录音及索引。下面是将来适配时的地址示例，修改这些值不会启用设备 HTTP(S)：
 
 ```python
     "device_id": "sound_bottle_01",
@@ -56,7 +56,9 @@ sudo usermod -aG dialout "$USER"
     "mqtt_backup_broker": "broker.emqx.io",
 ```
 
-如果只是在局域网或本机开发测试，也可以让开发板连接与本机同源的公网中转服务，或直接使用命令行仿真器连本地 `127.0.0.1:8095`。
+宿主机仿真器可使用本地明文 HTTP：`./scripts/sound_bottle.sh sim --cloud-host 127.0.0.1 --cloud-port 8095`；明文只允许 CPython 连接 `127.0.0.1`。也可用 `--tls --cloud-host your-domain.example.com --cloud-port 443 --base-path /bottle` 连接 HTTPS，使用宿主机系统信任库验证证书和主机名。后端 API 仍无身份认证，MQTT 默认明文，不能因此认为整个系统安全。
+
+恢复设备 HTTPS 前，需针对实际固件版本确认受信 CA 的加载方式、可信时间和证书链及主机名验证；在真机分别测试有效证书成功、未知 CA、过期证书、错误主机名均失败，再实现相应配置。不要通过 `CERT_NONE` 或明文 HTTP 绕过限制。
 
 ## 4. 烧录固件与真机自检
 
@@ -76,7 +78,7 @@ python3 tools/deploy_sound_bottle.py --port /dev/ttyACM1 --self-test
 
 刷机工具依次执行五步操作：先发 UART Break 自动软复位并切入 Raw REPL；删除 `/flash` 根目录中的 `.py` 和 `.json` 文件，并在检测到 FAT 孤儿簇泄漏超过 24 KB 或剩余空间不足 160,000 字节时自动格式化文件系统；用 `tokenize` 剥离注释与多余空行后经 `compile()` 校验；采用单次打开加 512 B 分块流控写入全部 11 个模块并逐个核对 SHA-256；最后运行 `SoundBottleApp().boot()` 输出完整的 `SELF_TEST_JSON` 硬件体检报告，再软重启进入 `main.py`。
 
-如需连同 4G 录音封存与 50 米围栏拉取播放一起做真机端到端验收，运行：
+设备 HTTP(S) 禁用期间，下列真机端到端测试不能通过；完成上述验证并恢复设备 HTTPS 后才可运行：
 
 ```bash
 python3 tools/deploy_sound_bottle.py --self-test --live-audio-test

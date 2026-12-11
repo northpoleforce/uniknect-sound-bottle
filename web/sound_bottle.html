@@ -1780,10 +1780,10 @@
         dp.textContent = dist !== null ? (inside ? `围栏内 ${dist} m` : `距 ${dist} m`) : `${cap.duration_s}s`;
 
         el("unsealEnvChips").innerHTML = [
-          `<span class="chip">当时气温 ${cap.temp_c}°C</span>`,
-          `<span class="chip">湿度 ${cap.humi_pct}%RH</span>`,
+          `<span class="chip">当时气温 ${esc(cap.temp_c)}°C</span>`,
+          `<span class="chip">湿度 ${esc(cap.humi_pct)}%RH</span>`,
           `<span class="chip">${esc(cap.light_label)}</span>`,
-          `<span class="chip tabular">${cap.duration_s}s · ${(cap.audio_bytes / 1024).toFixed(1)} KB</span>`,
+          `<span class="chip tabular">${esc(cap.duration_s)}s · ${(Number(cap.audio_bytes || 0) / 1024).toFixed(1)} KB</span>`,
         ].join("");
         el("unsealNote").textContent = cap.note_text || `封存于 ${cap.place_name}`;
 
@@ -1832,7 +1832,7 @@
         };
         const [stTxt, stCls] = stateLabels[dev.fsm_state] || [dev.fsm_state, "pill-brand"];
         stBadge.className = "pill " + stCls;
-        stBadge.innerHTML = `<span class="pill-dot"></span><span>${stTxt}</span>`;
+        stBadge.innerHTML = `<span class="pill-dot"></span><span>${esc(stTxt)}</span>`;
 
         el("kpiNearestDist").textContent = dev.nearest_dist_m != null
           ? `${dev.nearest_dist_m} m ${dev.nearest_dir_cn ? "· " + dev.nearest_dir_cn : ""}`
@@ -1867,7 +1867,7 @@
         el("capsuleGrid").innerHTML = filtered.map((cap) => {
           const dist = dev && dev.lat != null ? haversineM(dev.lat, dev.lon, cap.lat, cap.lon) : null;
           const inside = dist !== null && dist <= fenceR;
-          const bars = (cap.waveform || []).map((h) => `<div class="wave-bar" style="height:${Math.max(12, Math.min(100, h))}%"></div>`).join("");
+          const bars = (cap.waveform || []).map((h) => `<div class="wave-bar" style="height:${Math.max(12, Math.min(100, Number(h) || 0))}%"></div>`).join("");
           return `
             <article class="cap-card ${inside ? "in-fence" : ""}">
               <div class="cap-head">
@@ -1879,10 +1879,10 @@
               </div>
               <p class="cap-note">${esc(cap.note_text || "实景录制的时空语音漂流瓶")}</p>
               <div class="env-chips">
-                <span class="chip">${cap.temp_c}°C / ${cap.humi_pct}%RH</span>
+                <span class="chip">${esc(cap.temp_c)}°C / ${esc(cap.humi_pct)}%RH</span>
                 <span class="chip">${esc(cap.light_label)}</span>
-                <span class="chip tabular">${cap.duration_s}s · ${(cap.audio_bytes / 1024).toFixed(1)} KB</span>
-                <span class="chip">拆封 ${cap.play_count} 次</span>
+                <span class="chip tabular">${esc(cap.duration_s)}s · ${(Number(cap.audio_bytes || 0) / 1024).toFixed(1)} KB</span>
+                <span class="chip">拆封 ${esc(cap.play_count)} 次</span>
                 ${cap.backfilled ? '<span class="chip" style="color:var(--amber);">断网补传</span>' : ""}
               </div>
               <div class="wave-box" data-play-cap="${esc(cap.capsule_id)}" title="点击播放原声">${bars}</div>

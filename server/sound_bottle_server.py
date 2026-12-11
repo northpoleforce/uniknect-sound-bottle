@@ -450,8 +450,10 @@ def make_handler(ctx):
             self.send_response(code)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
             for k, v in (extra_headers or {}).items():
                 self.send_header(k, v)
             self.end_headers()
@@ -463,11 +465,16 @@ def make_handler(ctx):
             self._send_bytes(code, raw, "application/json; charset=utf-8")
 
         def _read_body(self, max_bytes=4 * 1024 * 1024):
-            cl = int(self.headers.get("Content-Length", "0") or 0)
-            if cl <= 0:
+            try:
+                cl = int(self.headers.get("Content-Length", "0") or 0)
+            except ValueError:
+                raise ValueError("Invalid Content-Length")
+            if cl < 0:
+                raise ValueError("Negative Content-Length")
+            if cl == 0:
                 return b""
             if cl > max_bytes:
-                raise ValueError("Payload too large")
+                raise OverflowError("Payload too large")
             buf = bytearray()
             while len(buf) < cl:
                 chunk = self.rfile.read(min(65536, cl - len(buf)))
@@ -476,11 +483,28 @@ def make_handler(ctx):
                 buf.extend(chunk)
             return bytes(buf)
 
+        def _read_json_post(self, max_bytes=65536):
+            ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if ctype != "application/json":
+                self._send_json(415, {"ok": False, "error": "Content-Type must be application/json"})
+                return None
+            try:
+                body = self._read_body(max_bytes=max_bytes)
+                data = json.loads(body.decode("utf-8")) if body else {}
+            except OverflowError:
+                self._send_json(413, {"ok": False, "error": "request body too large"})
+                return None
+            except Exception as e:
+                self._send_json(400, {"ok": False, "error": f"invalid json: {e}"})
+                return None
+            if not isinstance(data, dict):
+                self._send_json(400, {"ok": False, "error": "JSON object required"})
+                return None
+            return data
+
         def do_OPTIONS(self):
-            self.send_response(204)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Capsule-Meta")
+            self.send_response(405)
+            self.send_header("Allow", "GET, HEAD, POST, DELETE")
             self.send_header("Content-Length", "0")
             self.end_headers()
 
@@ -628,16 +652,24 @@ def make_handler(ctx):
 
             if path == "/api/capsules/upload":
                 try:
+                    ctype_base = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+                    is_binary_audio = ctype_base.startswith("audio/") or ctype_base == "application/octet-stream"
+                    if not is_binary_audio and ctype_base != "application/json":
+                        self._send_json(415, {"ok": False, "error": "Content-Type must be application/json, audio/*, or application/octet-stream"})
+                        return
                     body = self._read_body(max_bytes=4 * 1024 * 1024)
-                    ctype = (self.headers.get("Content-Type") or "").lower()
-                    if "audio/" in ctype or "application/octet-stream" in ctype:
+                    if is_binary_audio:
                         meta_hdr = (self.headers.get("X-Capsule-Meta") or "").strip()
                         meta = {}
                         if meta_hdr:
                             meta = json.loads(base64.b64decode(meta_hdr).decode("utf-8"))
+                            if not isinstance(meta, dict):
+                                raise ValueError("X-Capsule-Meta must decode to a JSON object")
                         wav_bytes = body
                     else:
                         payload = json.loads(body.decode("utf-8"))
+                        if not isinstance(payload, dict):
+                            raise ValueError("JSON object required")
                         meta = dict(payload)
                         audio_b64 = meta.pop("audio_b64", None)
                         if audio_b64:
@@ -657,17 +689,17 @@ def make_handler(ctx):
                         {"capsule_id": cap["capsule_id"], "lat": cap["lat"], "lon": cap["lon"]},
                     )
                     self._send_json(201, {"ok": True, "capsule_id": cap["capsule_id"], "capsule": cap})
+                except OverflowError:
+                    self._send_json(413, {"ok": False, "error": "request body too large"})
                 except Exception as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 return
 
             if path.startswith("/api/capsules/") and path.endswith("/unlock"):
                 cid = path[len("/api/capsules/") : -len("/unlock")].strip("/")
-                try:
-                    body = self._read_body(max_bytes=65536)
-                    data = json.loads(body.decode("utf-8")) if body else {}
-                except Exception:
-                    data = {}
+                data = self._read_json_post(max_bytes=65536)
+                if data is None:
+                    return
                 cap = ctx.store.record_unlock(
                     cid,
                     device_id=data.get("device_id", "web_visitor"),
@@ -682,11 +714,8 @@ def make_handler(ctx):
 
             if path.startswith("/api/devices/") and path.endswith("/cmd"):
                 did = path[len("/api/devices/") : -len("/cmd")].strip("/")
-                try:
-                    body = self._read_body(max_bytes=65536)
-                    cmd = json.loads(body.decode("utf-8")) if body else {}
-                except Exception as e:
-                    self._send_json(400, {"ok": False, "error": str(e)})
+                cmd = self._read_json_post(max_bytes=65536)
+                if cmd is None:
                     return
 
                 if did == ctx.director.DEMO_ID:
@@ -720,9 +749,10 @@ def make_handler(ctx):
                 return
 
             if path == "/api/demo/scenario":
+                data = self._read_json_post(max_bytes=65536)
+                if data is None:
+                    return
                 try:
-                    body = self._read_body(max_bytes=65536)
-                    data = json.loads(body.decode("utf-8")) if body else {}
                     res = ctx.director.trigger(data.get("scenario", "reset"))
                     self._send_json(200, res)
                 except Exception as e:

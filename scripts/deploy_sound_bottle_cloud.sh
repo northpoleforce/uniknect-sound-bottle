@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REMOTE_HOST="${1:-${BOTTLE_SSH_HOST:-}}"
 PUBLIC_IP="${2:-${BOTTLE_PUBLIC_IP:-}}"
 HTTPS_DOMAIN="${3:-${BOTTLE_HTTPS_DOMAIN:-}}"
-EXTRA_BROKER="${4:-broker.emqx.io:1883}"
+EXTRA_BROKER="${4:-${BOTTLE_EXTRA_BROKER:-}}"
 
 REMOTE_DIR="/opt/quectel-sound-bottle"
 SERVICE_NAME="quectel-sound-bottle"
@@ -15,14 +15,14 @@ BASE_PATH="${BOTTLE_BASE_PATH:-/bottle}"
 
 if [[ -z "$REMOTE_HOST" || -z "$PUBLIC_IP" ]]; then
   cat <<EOF
-用法: $0 <ssh-host> <public-ip> [https-domain] [extra-broker]
+用法: $0 <ssh-host> <public-ip> [https-domain] <extra-broker>
 
 示例:
-  $0 my-vps 203.0.113.10 203-0-113-10.sslip.io
-  $0 root@203.0.113.10 203.0.113.10 bottle.example.com none
+  $0 my-vps 203.0.113.10 203-0-113-10.sslip.io none
+  $0 root@203.0.113.10 203.0.113.10 bottle.example.com private-broker.example:1883
 
 也可通过环境变量传入:
-  BOTTLE_SSH_HOST=my-vps BOTTLE_PUBLIC_IP=203.0.113.10 BOTTLE_HTTPS_DOMAIN=bottle.example.com $0
+  BOTTLE_SSH_HOST=my-vps BOTTLE_PUBLIC_IP=203.0.113.10 BOTTLE_HTTPS_DOMAIN=bottle.example.com BOTTLE_EXTRA_BROKER=none $0
 EOF
   exit 1
 fi
@@ -36,6 +36,12 @@ BASE_PATH="${BASE_PATH%/}"
 PUBLIC_URL="https://${HTTPS_DOMAIN}${BASE_PATH}/"
 
 echo "=== 部署时空声景漂流瓶 HTTPS 服务 -> ${REMOTE_HOST} (${PUBLIC_URL}) ==="
+
+# 每次部署都要求明确选择，避免既有设备因默认值变化而断联。
+if [[ "$EXTRA_BROKER" != "none" && ! "$EXTRA_BROKER" =~ ^[a-zA-Z0-9._-]+:[0-9]+$ ]]; then
+  echo "[ERROR] 必须显式指定 extra-broker 为 host:port 或 none；先核对既有设备的 Broker" >&2
+  exit 1
+fi
 
 # 1. 部署前本地静态语法校验
 python3 -m py_compile \
@@ -155,6 +161,7 @@ location = ${BASE_PATH} {
 }
 
 location ^~ ${BASE_PATH}/ {
+    if (\$scheme != https) { return 403; }
     proxy_pass http://${BIND_HOST}:${BIND_PORT}/;
     proxy_http_version 1.1;
     proxy_set_header Host \$host;

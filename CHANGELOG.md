@@ -2,6 +2,16 @@
 
 本文件记录版本发布与关键工程改动，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [1.1.0] - 2026-12-11
+
+### 安全与部署加固
+
+- `micropython/sound_bottle/sb_comms.py` 收紧设备端 TLS/HTTP 安全策略：在确认 MicroPython 证书主机名校验前禁止设备外发云端 HTTP(S)，明文 HTTP 仅限 `127.0.0.1` 本地仿真，宿主机 HTTPS 强制校验 `CERT_REQUIRED` 与 `check_hostname`。
+- `server/sound_bottle_server.py` 移除通配 CORS，`OPTIONS` 改为 `405`，补齐安全响应头、JSON `Content-Type` 校验与请求体上限；`scripts/sound_bottle.sh` 默认监听改为 `127.0.0.1`。
+- `web/sound_bottle.html` 补齐状态标签（`fsm_state`）与数值字段的 HTML 转义。
+- `scripts/deploy_sound_bottle_cloud.sh` 改为强制显式指定 `extra-broker`（`host:port` 或 `none`）并支持 `BOTTLE_EXTRA_BROKER` 环境变量，共存代理片段拒绝非 HTTPS 请求。
+- 新增 `tests/test_device_http_security.py`、`tests/test_cloud_deploy_safety.py` 与 `tests/test_http_security.py`，并全量纳入 `tools/verify_sound_bottle.py` 与 CI。
+
 ## [未发布]
 
 首次作为独立开源仓库发布，包含设备端固件、零依赖 Python 后端、Web 看板、刷机与验收工具以及完整文档。

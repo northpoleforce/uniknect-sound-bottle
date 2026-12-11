@@ -1,8 +1,13 @@
 # 云端 HTTPS 服务部署指南
 
+> **部署边界：**云脚本要求每次显式选择附加 Broker：指定 `host:port` 或用 `none` 关闭；省略会在远程操作前失败。本机 Broker 仍为 `127.0.0.1:1883`（SOS 可通过环境变量修改）。升级前请核对现有服务和设备使用的 Broker，选择 `none` 可能导致仍依赖原附加 Broker 的设备断联；使用公共 Broker 时只能传输无敏感信息的模拟数据。设备固件可能仍有公共 Broker 默认值，需单独检查并修改。HTTP API 没有内建身份认证，HTTPS 和环回后端并不提供访问控制；仅在可信网络或 VPN 中使用，公开访问前须另行配置并验证认证、授权和 MQTT 安全通道。共存代理片段拒绝 Nginx 接收到的明文 HTTP；若 TLS 在上游终止，需自行设计并验证安全的代理配置。部署脚本会修改远端配置、重启服务并重载 Nginx，请先检查现有站点及备份。
+
+
+> **安全风险：**HTTP API 没有内建身份认证；因设备固件的 TLS 主机名校验尚未证实，设备 HTTP(S) 数据连接当前已禁用。默认 MQTT 使用明文公共 Broker，且不受此限制，录音和位置可能被读取或伪造。部署前须自行实现访问控制、证书验证及 MQTT 认证和加密传输。
+
 要把看板发布到公网，同时让手机和电脑浏览器启用 `navigator.mediaDevices.getUserMedia()` 麦克风录音权限，并让 4G 开发板稳定通过 HTTPS 上传下载音频，需要一台带公网 IP 的 Linux 主机（推荐 Ubuntu 22.04 / 24.04 或 Debian 12）。
 
-本项目目前用于可信环境中的原型演示。HTTP 接口没有鉴权；设备端使用 `CERT_NONE`，不验证服务器证书；MQTT 默认不加密且可能连接公共 Broker。HTTPS 证书本身不能弥补这些限制，部署公网或处理真实录音和坐标前，请先实现身份认证、证书验证、MQTT 加密和访问控制。
+本项目目前用于可信环境中的原型演示。HTTP 接口没有鉴权；设备 HTTP(S) 数据连接已禁用；MQTT 默认不加密且可能连接公共 Broker。HTTPS 证书本身不能弥补这些限制，部署公网或处理真实录音和坐标前，请先实现身份认证、证书验证、MQTT 加密和访问控制。
 
 文中的 `203.0.113.10` 和 `203-0-113-10.sslip.io` 均为 RFC 5737 示例地址，操作时替换为你的真实公网 IP 与域名。
 
@@ -12,7 +17,7 @@
 
 - `80/tcp`：Let's Encrypt 证书校验与 HTTP 自动跳转 HTTPS
 - `443/tcp`：Nginx HTTPS 看板访问、设备 4G HTTPS 音频上传与 Range 下载
-- `1883/tcp`：Mosquitto MQTT 代理（用于设备 4G 控制与实时状态上报）
+- MQTT 端口：仅向经过授权的设备网络开放，不暴露匿名或明文监听。
 
 登录服务器安装基础组件（后端本身纯标准库运行，不需要 `pip` 装任何包）：
 
@@ -21,12 +26,7 @@ sudo apt update
 sudo apt install -y python3 nginx certbot python3-certbot-nginx mosquitto rsync
 ```
 
-仅在受控测试网络中，如需用本机 Mosquitto 承接开发板 4G MQTT 连接，可在 `/etc/mosquitto/conf.d/public-listener.conf` 临时配置匿名监听。不要把该监听直接暴露给公网：
-
-```text
-listener 1883 0.0.0.0
-allow_anonymous true
-```
+为设备配置独立 MQTT 凭据、主题 ACL 和加密通道，并先验证设备端与服务端均可安全连接。设备 HTTPS 当前已禁用；参阅[快速上手](quickstart.md#3-配置目标服务端地址)确认恢复条件，在完成适配前只在隔离网络中使用模拟数据。
 
 重启 Mosquitto 并确认 1883 端口在监听：
 
@@ -74,7 +74,7 @@ server {
 确保本地机器能免密 SSH 登录服务器（例如在 `~/.ssh/config` 中配好别名 `my-vps`），在仓库根目录执行：
 
 ```bash
-./scripts/deploy_sound_bottle_cloud.sh my-vps 203.0.113.10 203-0-113-10.sslip.io
+./scripts/deploy_sound_bottle_cloud.sh my-vps 203.0.113.10 203-0-113-10.sslip.io none
 ```
 
 脚本执行以下动作：
